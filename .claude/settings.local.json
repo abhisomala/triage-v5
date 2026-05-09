@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc *)",
+      "Bash(npm run *)",
+      "Bash(xargs grep -l \"useWebView\\\\|addCustomPostType\")",
+      "Bash(xargs grep -l \"mount\\\\\\(\\\\\\)\\\\|webView\\\\.mount\\\\|\\\\.mount\\(\\)\")",
+      "Bash(xargs grep -l \"addCustomPostType\\\\|CustomPostType\")",
+      "Bash(node *)"
+    ]
+  }
+}

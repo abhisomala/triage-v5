@@ -1,0 +1,21 @@
+{
+  "name": "triage-hackaton",
+  "version": "0.0.0",
+  "description": "Automatic severity triage for the Reddit mod queue",
+  "type": "module",
+  "scripts": {
+    "dev": "devvit playtest r/triagetest",
+    "upload": "devvit upload",
+    "build": "tsc && npm run build:game",
+    "build:game": "cd game && npm run build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@devvit/public-api": "0.12.22"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  },
+  "private": true,
+  "license": "BSD-3-Clause"
+}
