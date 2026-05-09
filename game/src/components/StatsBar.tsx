@@ -30,30 +30,45 @@ export function StatsBar({ urgentCount, totalCount, cachedAt, onRefresh }: Stats
     padding: '4px 10px',
     fontSize: '12px',
     cursor: 'pointer',
-    fontFamily: 'inherit',
+    fontFamily: "'Geist', sans-serif",
     transition: 'background-color 0.1s',
     color: t.textPrimary,
   };
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  padding: '10px 16px', backgroundColor: t.bgCard,
-                  borderBottom: `1px solid ${t.borderSubtle}`, flexShrink: 0 }}>
+                  padding: '14px 20px', backgroundColor: t.bgCard,
+                  borderBottom: `1px solid ${t.border}`, flexShrink: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' as const }}>
-        <span style={{ fontWeight: '700', fontSize: '15px', color: t.textPrimary, letterSpacing: '-0.3px' }}>
-          Triage
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="28" height="28" style={{ color: t.accent }}>
+            <rect x="6"  y="14" width="52" height="10" rx="3" fill="currentColor"/>
+            <rect x="14" y="28" width="36" height="10" rx="3" fill="currentColor" opacity=".75"/>
+            <rect x="22" y="42" width="20" height="10" rx="3" fill="currentColor" opacity=".5"/>
+          </svg>
+          <span style={{ fontFamily: "'Geist', sans-serif", fontWeight: 600, fontSize: '18px',
+                         letterSpacing: '-0.04em', color: t.accent }}>
+            Triage
+          </span>
+        </div>
         <span style={{ color: t.border, fontSize: '14px' }}>·</span>
-        <span style={{ fontWeight: '600', fontSize: '13px',
+        <span style={{ fontFamily: "'Geist', sans-serif", fontWeight: 500, fontSize: '13px',
                        color: urgentCount > 0 ? '#ef4444' : t.textMuted }}>
           {urgentLabel}
         </span>
         <span style={{ color: t.border, fontSize: '14px' }}>·</span>
-        <span style={{ color: t.textSecondary, fontSize: '13px' }}>{totalCount} total in queue</span>
+        <span style={{ fontFamily: "'Geist', sans-serif", fontWeight: 500, fontSize: '13px',
+                       color: t.textSecondary }}>
+          {totalCount} total in queue
+        </span>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
-        <span style={{ color: t.textMuted, fontSize: '12px' }}>Updated {timeLabel}</span>
+        <span style={{ fontFamily: "'Geist Mono', monospace", fontWeight: 500, fontSize: '11px',
+                       letterSpacing: '0.16em', textTransform: 'uppercase' as const,
+                       color: t.textMuted }}>
+          Updated {timeLabel}
+        </span>
 
         <button
           style={{ ...btnBase, backgroundColor: themeHovered ? t.bgElevated : t.bgMain }}

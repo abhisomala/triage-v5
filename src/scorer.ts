@@ -25,16 +25,12 @@ function classifyReasons(
 ): { tier: Tier; topReason: string } {
   const allReasons = [...modReportReasons, ...userReportReasons];
 
-  // Any mod report at all immediately triggers urgent — a human mod already flagged this
-  if (modReportReasons.length > 0) {
-    return { tier: 'urgent', topReason: modReportReasons[0] };
-  }
-
   // Check urgent keywords
   for (const keyword of URGENT_KEYWORDS) {
     if (reasonsContainKeyword(allReasons, keyword)) {
       const matchingReason =
         allReasons.find((r) => r.toLowerCase().includes(keyword.toLowerCase())) ?? keyword;
+      console.log('[triage] classification result:', 'urgent', 'topReason:', matchingReason, 'matched keyword:', keyword);
       return { tier: 'urgent', topReason: matchingReason };
     }
   }
@@ -44,12 +40,14 @@ function classifyReasons(
     if (reasonsContainKeyword(allReasons, keyword)) {
       const matchingReason =
         allReasons.find((r) => r.toLowerCase().includes(keyword.toLowerCase())) ?? keyword;
+      console.log('[triage] classification result:', 'review', 'topReason:', matchingReason, 'matched keyword:', keyword);
       return { tier: 'review', topReason: matchingReason };
     }
   }
 
   // Default to routine
   const topReason = allReasons[0] ?? 'Reported';
+  console.log('[triage] classification result:', 'routine', 'topReason:', topReason);
   return { tier: 'routine', topReason };
 }
 
@@ -62,6 +60,11 @@ const TIER_SCORES: Record<Tier, number> = {
 
 // Main scoring function — takes a raw queue item, returns a fully scored item
 export function scoreQueueItem(raw: RawQueueItem): ScoredQueueItem {
+  console.log('[triage] scoring item:', JSON.stringify({
+    userReportReasons: raw.userReportReasons,
+    modReportReasons: raw.modReportReasons,
+    allReasons: [...raw.modReportReasons, ...raw.userReportReasons],
+  }));
   const { tier, topReason } = classifyReasons(
     raw.userReportReasons,
     raw.modReportReasons

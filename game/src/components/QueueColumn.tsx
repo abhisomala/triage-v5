@@ -18,19 +18,21 @@ export function QueueColumn({ label, labelColor, items, emptyMessage, isMobile }
                   backgroundColor: t.bgMain, overflow: isMobile ? 'visible' : 'hidden' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                     padding: '10px 14px', borderBottom: `2px solid ${labelColor}`, flexShrink: 0 }}>
-        <span style={{ fontWeight: '700', fontSize: '13px', textTransform: 'uppercase' as const,
-                       letterSpacing: '0.8px', color: labelColor }}>
+        <span style={{ fontFamily: "'Geist Mono', monospace", fontWeight: 500, fontSize: '11px',
+                       textTransform: 'uppercase' as const, letterSpacing: '0.16em', color: labelColor }}>
           {label}
         </span>
-        <span style={{ backgroundColor: t.bgElevated, color: t.textSecondary, fontSize: '12px',
-                       fontWeight: '600', borderRadius: '10px', padding: '2px 8px' }}>
+        <span style={{ fontFamily: "'Geist Mono', monospace", fontWeight: 500,
+                       backgroundColor: t.bgElevated, color: t.textSecondary, fontSize: '11px',
+                       borderRadius: '20px', padding: '2px 8px', border: `1px solid ${t.border}` }}>
           {items.length}
         </span>
       </div>
       <div style={{ flex: isMobile ? 'none' : 1, overflowY: isMobile ? 'visible' : 'auto' as const,
-                    padding: '8px', display: 'flex', flexDirection: 'column' as const, gap: '6px' }}>
+                    padding: '12px', display: 'flex', flexDirection: 'column' as const, gap: '6px' }}>
         {items.length === 0 ? (
-          <p style={{ color: t.textMuted, fontSize: '13px', textAlign: 'center' as const, marginTop: '32px' }}>
+          <p style={{ fontFamily: "'Geist', sans-serif", color: t.textMuted, fontSize: '13px',
+                      textAlign: 'center' as const, marginTop: '32px' }}>
             {emptyMessage}
           </p>
         ) : (

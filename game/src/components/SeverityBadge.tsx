@@ -1,93 +1,69 @@
 import { useState } from 'preact/hooks';
 import { Tier } from '../utils/messages';
+import { useTheme } from '../utils/theme';
 
 interface SeverityBadgeProps {
   tier: Tier;
   topReason: string;
 }
 
-const TIER_CONFIG: Record<Tier, { label: string; bg: string; color: string; border: string }> = {
-  urgent: {
-    label: 'Urgent',
-    bg: '#450a0a',
-    color: '#fca5a5',
-    border: '#7f1d1d',
-  },
-  review: {
-    label: 'Review',
-    bg: '#422006',
-    color: '#fdba74',
-    border: '#7c2d12',
-  },
-  routine: {
-    label: 'Routine',
-    bg: '#111827',
-    color: '#9ca3af',
-    border: '#374151',
-  },
-};
-
-// Feature J2: tooltip showing why this item was classified at this tier
 export function SeverityBadge({ tier, topReason }: SeverityBadgeProps) {
+  const { t } = useTheme();
   const [showTooltip, setShowTooltip] = useState(false);
-  const config = TIER_CONFIG[tier];
+
+  const bg     = tier === 'urgent' ? t.urgentBg     : tier === 'review' ? t.reviewBg     : t.routineBg;
+  const color  = tier === 'urgent' ? t.urgentBadge  : tier === 'review' ? t.reviewBadge  : t.routineBadge;
+  const border = tier === 'urgent' ? t.urgentBorder : tier === 'review' ? t.reviewBorder : t.routineBorder;
+  const label  = tier === 'urgent' ? 'Urgent' : tier === 'review' ? 'Review' : 'Routine';
 
   const tooltipText =
-    tier === 'urgent'
-      ? `Urgent: "${topReason}"`
-      : tier === 'review'
-      ? `Review: "${topReason}"`
-      : `Routine report`;
+    tier === 'urgent' ? `Urgent: "${topReason}"`
+    : tier === 'review' ? `Review: "${topReason}"`
+    : 'Routine report';
 
   return (
-    <div style={styles.wrapper}>
+    <div style={{ position: 'relative' as const, display: 'inline-block' }}>
       <span
         style={{
           display: 'inline-block',
-          backgroundColor: config.bg,
-          color: config.color,
-          border: `1px solid ${config.border}`,
-          borderRadius: '4px',
-          padding: '2px 7px',
+          backgroundColor: bg,
+          color,
+          border: `1px solid ${border}`,
+          borderRadius: '20px',
+          padding: '2px 10px',
+          fontFamily: "'Geist Mono', monospace",
           fontSize: '11px',
-          fontWeight: '700',
+          fontWeight: 500,
           textTransform: 'uppercase' as const,
-          letterSpacing: '0.5px',
+          letterSpacing: '0.14em',
           cursor: 'default',
           userSelect: 'none' as const,
         }}
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
       >
-        {config.label}
+        {label}
       </span>
       {showTooltip && (
-        <div style={styles.tooltip}>
+        <div style={{
+          position: 'absolute' as const,
+          bottom: '130%',
+          left: '0',
+          backgroundColor: t.bgElevated,
+          color: t.textPrimary,
+          border: `1px solid ${t.border}`,
+          borderRadius: '5px',
+          padding: '5px 9px',
+          fontFamily: "'Geist', sans-serif",
+          fontSize: '11px',
+          whiteSpace: 'nowrap' as const,
+          zIndex: 10,
+          boxShadow: t.cardShadow,
+          pointerEvents: 'none' as const,
+        }}>
           {tooltipText}
         </div>
       )}
     </div>
   );
 }
-
-const styles = {
-  wrapper: {
-    position: 'relative' as const,
-    display: 'inline-block',
-  },
-  tooltip: {
-    position: 'absolute' as const,
-    bottom: '130%',
-    left: '0',
-    backgroundColor: '#1f2937',
-    color: '#e5e7eb',
-    border: '1px solid #374151',
-    borderRadius: '5px',
-    padding: '5px 9px',
-    fontSize: '11px',
-    whiteSpace: 'nowrap' as const,
-    zIndex: 10,
-    boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
-    pointerEvents: 'none' as const,
-  },
-};

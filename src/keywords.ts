@@ -1,70 +1,61 @@
 // Keyword lists for severity classification.
 // Matched case-insensitively against userReportReasons and modReportReasons strings.
-// Order within each tier does not matter — first tier match wins.
+// Strings are plain lowercase words as returned by the Reddit API.
 
 export const URGENT_KEYWORDS: string[] = [
-  // Violence and threats
+  // Reddit native report categories
+  'self-harm',
+  'harassment',
   'threat',
   'threatening',
   'violence',
   'violent',
-  'kill',
-  'murder',
-  'harm',
-  // Self-harm and crisis
-  'self-harm',
-  'self harm',
-  'suicide',
-  'suicidal',
-  'crisis',
-  // Harassment
-  'harassment',
-  'harassing',
-  'stalking',
-  'doxxing',
-  'dox',
-  // Hate
+  // Hate and illegal
+  'illegal',
   'hate speech',
   'hate crime',
   'slur',
-  // Sexual and child safety
+  // Child safety
   'csam',
   'minor',
   'child',
   'sexual',
-  'explicit',
-  // Illegal activity
-  'illegal',
-  'illicit',
-  'fraud',
-  'scam',
   // Coordinated abuse
+  'doxxing',
+  'dox',
   'ban evasion',
   'ban evading',
-  'spam attack',
   'brigading',
+  // Crisis
+  'suicide',
+  'suicidal',
+  'crisis',
+  'kill',
+  'murder',
 ];
 
 export const REVIEW_KEYWORDS: string[] = [
+  // Reddit native report categories
   'misinformation',
   'misleading',
   'false information',
   'impersonation',
   'impersonating',
   'inappropriate',
-  'offensive',
-  'abusive',
-  'bullying',
   'nsfw',
   'not safe for work',
-  'rule',
-  'breaks rules',
-  'violates',
+  'abusive',
   'off-topic',
   'off topic',
+  // Other moderation concerns
+  'bullying',
+  'offensive',
   'medical advice',
   'legal advice',
+  'violates',
+  'breaks rules',
+  'rule',
 ];
 
-// Everything else defaults to routine (score 10) — spam, repost, wrong flair, etc.
-// No keyword list needed for routine — it's the fallback tier.
+// Everything else (spam, repost, wrong flair, etc.) defaults to routine.
+// No keyword list needed — routine is the fallback tier.

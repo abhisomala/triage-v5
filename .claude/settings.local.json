@@ -6,7 +6,8 @@
       "Bash(xargs grep -l \"useWebView\\\\|addCustomPostType\")",
       "Bash(xargs grep -l \"mount\\\\\\(\\\\\\)\\\\|webView\\\\.mount\\\\|\\\\.mount\\(\\)\")",
       "Bash(xargs grep -l \"addCustomPostType\\\\|CustomPostType\")",
-      "Bash(node *)"
+      "Bash(node *)",
+      "Bash(npx devvit *)"
     ]
   }
 }

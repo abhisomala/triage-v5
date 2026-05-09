@@ -12,9 +12,9 @@ export function EmptyState({ type, message, onRetry, onRefresh }: EmptyStateProp
 
   const btn = {
     marginTop: '12px',
-    backgroundColor: t.bgElevated,
-    color: t.textPrimary,
-    border: `1px solid ${t.border}`,
+    backgroundColor: t.buttonBg,
+    color: '#fff',
+    border: 'none',
     borderRadius: '6px',
     padding: '8px 18px',
     fontSize: '13px',

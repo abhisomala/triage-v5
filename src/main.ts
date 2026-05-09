@@ -186,7 +186,7 @@ Devvit.addMenuItem({
         { title: 'Threatening messages being sent to multiple users in comments', reportReason: 'harassment' },
         { title: 'This post contains completely false medical information', reportReason: 'misinformation' },
         { title: 'This is clearly off topic for this subreddit', reportReason: 'off-topic' },
-        { title: 'Repost from last week — same image different account', reportReason: 'spam' },
+        { title: 'Repost from last week - same image different account', reportReason: 'spam' },
       ];
 
       ui.showToast('Seeding demo data...');

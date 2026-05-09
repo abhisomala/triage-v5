@@ -32,11 +32,11 @@ function AppInner() {
   const [cachedAt, setCachedAt] = useState<number>(Date.now());
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [isMobile, setIsMobile] = useState<boolean>(
-    typeof window !== 'undefined' && window.innerWidth < 640
+    typeof window !== 'undefined' && window.innerWidth < 500
   );
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 640);
+    const handleResize = () => setIsMobile(window.innerWidth < 500);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
@@ -84,7 +84,7 @@ function AppInner() {
       />
       {crisisItems.length > 0 && <CrisisBanner count={crisisItems.length} />}
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden', gap: '1px',
-                    backgroundColor: t.borderSubtle,
+                    backgroundColor: t.border,
                     flexDirection: isMobile ? 'column' : 'row',
                     overflowY: isMobile ? 'auto' : 'hidden' }}>
         <QueueColumn
