@@ -8,3 +8,4 @@ capabilities:
   - redis
   - scheduler
   - webView
+  - settings

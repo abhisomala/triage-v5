@@ -1,6 +1,6 @@
 import { Devvit, TriggerContext, useWebView, useState } from '@devvit/public-api';
 import type { JSONValue } from '@devvit/public-api';
-import { refreshQueue, getCachedQueue, getRedisKey, getMetaKey, getSeenKey } from './scheduler.js';
+import { refreshQueue, getCachedQueue, getRedisKey, getMetaKey, getSeenKey, sendWeeklyDigest } from './scheduler.js';
 import type { DevvitToWebMessage, WebToDevvitMessage } from './types.js';
 
 Devvit.configure({
@@ -8,11 +8,36 @@ Devvit.configure({
   redis: true,
 });
 
-// ─── Scheduler Job Definition ─────────────────────────────────────────────────
+// ─── App Settings ─────────────────────────────────────────────────────────────
+Devvit.addSettings([
+  {
+    name: 'custom_urgent_keywords',
+    label: 'Custom Urgent Keywords',
+    helpText: 'Comma-separated words that trigger Urgent classification. Example: overdose,slur,raid',
+    type: 'string',
+    defaultValue: '',
+  },
+  {
+    name: 'custom_review_keywords',
+    label: 'Custom Review Keywords',
+    helpText: 'Comma-separated words that trigger Review classification. Example: debate,controversial,nsfw',
+    type: 'string',
+    defaultValue: '',
+  },
+]);
+
+// ─── Scheduler Job Definitions ────────────────────────────────────────────────
 Devvit.addSchedulerJob({
   name: 'refresh_triage_queue',
   onRun: async (_event, context) => {
     await refreshQueue(context);
+  },
+});
+
+Devvit.addSchedulerJob({
+  name: 'weekly_digest',
+  onRun: async (_event, context) => {
+    await sendWeeklyDigest(context);
   },
 });
 
@@ -21,11 +46,14 @@ Devvit.addTrigger({
   event: 'AppInstall',
   onEvent: async (_event, context: TriggerContext) => {
     console.log('[triage] App installed — seeding cache and starting scheduler');
-    console.log('[triage] reddit methods:', JSON.stringify(Object.keys(context.reddit)));
     await refreshQueue(context);
     await context.scheduler.runJob({
       name: 'refresh_triage_queue',
       cron: '*/5 * * * *',
+    });
+    await context.scheduler.runJob({
+      name: 'weekly_digest',
+      cron: '0 9 * * 1', // Every Monday at 9am UTC
     });
     console.log('[triage] Scheduler started');
   },
@@ -83,6 +111,30 @@ Devvit.addCustomPostType({
 
         if (message.type === 'NAVIGATE') {
           context.ui.navigateTo(message.url);
+          return;
+        }
+
+        if (message.type === 'MODERATE') {
+          try {
+            const postFullId = `t3_${message.postId.replace('t3_', '')}`;
+            if (message.action === 'approve') {
+              await context.reddit.approve(postFullId);
+            } else {
+              await context.reddit.remove(postFullId, false);
+            }
+            hook.postMessage({
+              type: 'MODERATE_SUCCESS',
+              postId: message.postId,
+              action: message.action,
+            } as unknown as JSONValue);
+          } catch (err) {
+            console.error('[triage] MODERATE error:', err);
+            hook.postMessage({
+              type: 'MODERATE_ERROR',
+              postId: message.postId,
+              message: 'Action failed. Try again.',
+            } as unknown as JSONValue);
+          }
           return;
         }
 
@@ -153,7 +205,7 @@ Devvit.addMenuItem({
       const subreddit = await reddit.getCurrentSubreddit();
       const post = await reddit.submitPost({
         subredditName: subreddit.name,
-        title: 'Triage — Mod Queue Priority View',
+        title: 'Triage - Mod Queue Priority View',
         preview: Devvit.createElement(
           'vstack',
           { height: '100%', width: '100%', alignment: 'center middle' },
@@ -180,6 +232,12 @@ Devvit.addMenuItem({
 
     try {
       const subreddit = await reddit.getCurrentSubreddit();
+
+      const existing = await getCachedQueue(context, subreddit.name);
+      if (existing && existing.items.length >= 5) {
+        ui.showToast('Queue already seeded. Clear existing posts first.');
+        return;
+      }
 
       const demoItems = [
         { title: 'I have been thinking about ending my life', reportReason: 'self-harm' },
@@ -210,6 +268,21 @@ Devvit.addMenuItem({
       console.error('[triage] Seed Demo Data error:', err);
       ui.showToast('Seeding failed. Check console.');
     }
+  },
+});
+
+// ─── Mod Menu Item — Clear Queue Cache ───────────────────────────────────────
+// Remove before publishing to App Directory.
+Devvit.addMenuItem({
+  label: 'Clear Triage Queue',
+  location: 'subreddit',
+  forUserType: 'moderator',
+  onPress: async (_event, context) => {
+    const { reddit, ui } = context;
+    const subreddit = await reddit.getCurrentSubreddit();
+    await context.redis.del(getRedisKey(subreddit.name));
+    await context.redis.del(getMetaKey(subreddit.name));
+    ui.showToast('Queue cache cleared. Refresh Triage to reload.');
   },
 });
 

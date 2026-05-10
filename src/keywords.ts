@@ -57,5 +57,11 @@ export const REVIEW_KEYWORDS: string[] = [
   'rule',
 ];
 
-// Everything else (spam, repost, wrong flair, etc.) defaults to routine.
-// No keyword list needed — routine is the fallback tier.
+export const ROUTINE_KEYWORDS: string[] = [
+  'spam',
+  'repost',
+  'off-topic',
+  'wrong flair',
+  'low effort',
+  'duplicate',
+];

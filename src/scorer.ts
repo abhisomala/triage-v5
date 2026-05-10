@@ -21,33 +21,67 @@ function reasonsContainKeyword(reasons: string[], keyword: string): boolean {
 // Classify a set of report reasons into a severity tier
 function classifyReasons(
   userReportReasons: string[],
-  modReportReasons: string[]
+  modReportReasons: string[],
+  customUrgentKeywords: string[] = [],
+  customReviewKeywords: string[] = []
 ): { tier: Tier; topReason: string } {
+  if (modReportReasons.length > 0) {
+    // Check urgent keywords
+    for (const keyword of [...customUrgentKeywords, ...URGENT_KEYWORDS]) {
+      if (reasonsContainKeyword(modReportReasons, keyword)) {
+        const match = modReportReasons.find((r) => r.toLowerCase().includes(keyword.toLowerCase())) ?? keyword;
+        return { tier: 'urgent', topReason: match };
+      }
+    }
+    // Check review keywords
+    for (const keyword of [...customReviewKeywords, ...REVIEW_KEYWORDS]) {
+      if (reasonsContainKeyword(modReportReasons, keyword)) {
+        const match = modReportReasons.find((r) => r.toLowerCase().includes(keyword.toLowerCase())) ?? keyword;
+        return { tier: 'review', topReason: match };
+      }
+    }
+    // Mod flagged but no keyword match — routine
+    return { tier: 'routine', topReason: modReportReasons[0] };
+  }
+
   const allReasons = [...modReportReasons, ...userReportReasons];
 
-  // Check urgent keywords
-  for (const keyword of URGENT_KEYWORDS) {
+  // Check custom urgent keywords first (subreddit-specific overrides)
+  for (const keyword of customUrgentKeywords) {
     if (reasonsContainKeyword(allReasons, keyword)) {
-      const matchingReason =
-        allReasons.find((r) => r.toLowerCase().includes(keyword.toLowerCase())) ?? keyword;
-      console.log('[triage] classification result:', 'urgent', 'topReason:', matchingReason, 'matched keyword:', keyword);
+      const matchingReason = allReasons.find((r) => r.toLowerCase().includes(keyword)) ?? keyword;
       return { tier: 'urgent', topReason: matchingReason };
     }
   }
 
-  // Check review keywords
+  // Check custom review keywords
+  for (const keyword of customReviewKeywords) {
+    if (reasonsContainKeyword(allReasons, keyword)) {
+      const matchingReason = allReasons.find((r) => r.toLowerCase().includes(keyword)) ?? keyword;
+      return { tier: 'review', topReason: matchingReason };
+    }
+  }
+
+  // Check default urgent keywords
+  for (const keyword of URGENT_KEYWORDS) {
+    if (reasonsContainKeyword(allReasons, keyword)) {
+      const matchingReason =
+        allReasons.find((r) => r.toLowerCase().includes(keyword.toLowerCase())) ?? keyword;
+      return { tier: 'urgent', topReason: matchingReason };
+    }
+  }
+
+  // Check default review keywords
   for (const keyword of REVIEW_KEYWORDS) {
     if (reasonsContainKeyword(allReasons, keyword)) {
       const matchingReason =
         allReasons.find((r) => r.toLowerCase().includes(keyword.toLowerCase())) ?? keyword;
-      console.log('[triage] classification result:', 'review', 'topReason:', matchingReason, 'matched keyword:', keyword);
       return { tier: 'review', topReason: matchingReason };
     }
   }
 
   // Default to routine
   const topReason = allReasons[0] ?? 'Reported';
-  console.log('[triage] classification result:', 'routine', 'topReason:', topReason);
   return { tier: 'routine', topReason };
 }
 
@@ -59,15 +93,16 @@ const TIER_SCORES: Record<Tier, number> = {
 };
 
 // Main scoring function — takes a raw queue item, returns a fully scored item
-export function scoreQueueItem(raw: RawQueueItem): ScoredQueueItem {
-  console.log('[triage] scoring item:', JSON.stringify({
-    userReportReasons: raw.userReportReasons,
-    modReportReasons: raw.modReportReasons,
-    allReasons: [...raw.modReportReasons, ...raw.userReportReasons],
-  }));
+export function scoreQueueItem(
+  raw: RawQueueItem,
+  customUrgentKeywords: string[] = [],
+  customReviewKeywords: string[] = []
+): ScoredQueueItem {
   const { tier, topReason } = classifyReasons(
     raw.userReportReasons,
-    raw.modReportReasons
+    raw.modReportReasons,
+    customUrgentKeywords,
+    customReviewKeywords
   );
 
   return {
@@ -81,6 +116,7 @@ export function scoreQueueItem(raw: RawQueueItem): ScoredQueueItem {
     userReportReasons: raw.userReportReasons,
     modReportReasons: raw.modReportReasons,
     topReason,
+    reportCount: raw.userReportReasons.length + raw.modReportReasons.length,
     createdAt: raw.createdAt,
     cachedAt: Date.now(),
   };

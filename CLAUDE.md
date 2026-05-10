@@ -149,6 +149,31 @@ types in one file, make the identical change in the other file immediately.
 
 ---
 
+## Settings capability
+
+`Devvit.addSettings` is registered in `src/main.ts` after `Devvit.configure`.
+Settings are read in `refreshQueue` via `context.settings.get<string>(name)` (wrapped
+in try/catch — returns undefined if not yet configured, falls back to default keywords).
+
+Settings names:
+- `custom_urgent_keywords` — comma-separated, checked before default URGENT_KEYWORDS
+- `custom_review_keywords` — comma-separated, checked before default REVIEW_KEYWORDS
+
+`devvit.yaml` must include `settings` in capabilities (already added).
+
+## Scheduler jobs
+
+| Job name              | Cron          | Handler              |
+|-----------------------|---------------|----------------------|
+| `refresh_triage_queue`| `*/5 * * * *` | `refreshQueue`       |
+| `weekly_digest`       | `0 9 * * 1`   | `sendWeeklyDigest`   |
+
+Both are registered in `onAppInstalled`. `sendWeeklyDigest` is in `src/scheduler.ts`.
+Weekly counters live at `triage:{sub}:weekly:{urgent|review|routine|total}` in Redis.
+The digest is sent to `r/{subredditName}` via `sendPrivateMessage` then counters reset to 0.
+
+---
+
 ## Current status (May 9 2026)
 - Backend: fully working — getModQueue fetches correctly, Redis caches, crisis notification fires
 - WebView: renders loading state — frontend is live

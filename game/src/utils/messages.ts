@@ -14,6 +14,7 @@ export interface ScoredQueueItem {
   userReportReasons: string[];
   modReportReasons: string[];
   topReason: string;
+  reportCount: number;     // total reports: userReportReasons.length + modReportReasons.length
   createdAt: number;
   cachedAt: number;
   lastSeenAt?: number;     // Unix timestamp ms — when a mod last actioned this, undefined = unreviewed
@@ -22,12 +23,15 @@ export interface ScoredQueueItem {
 export type DevvitToWebMessage =
   | { type: 'QUEUE_DATA'; items: ScoredQueueItem[]; cachedAt: number }
   | { type: 'LOADING' }
-  | { type: 'ERROR'; message: string };
+  | { type: 'ERROR'; message: string }
+  | { type: 'MODERATE_SUCCESS'; postId: string; action: 'approve' | 'remove' }
+  | { type: 'MODERATE_ERROR'; postId: string; message: string };
 
 export type WebToDevvitMessage =
   | { type: 'READY' }
   | { type: 'REFRESH' }
-  | { type: 'NAVIGATE'; url: string };
+  | { type: 'NAVIGATE'; url: string }
+  | { type: 'MODERATE'; action: 'approve' | 'remove'; postId: string };
 
 // Send a message from WebView to Devvit backend
 export function sendToDevvit(message: WebToDevvitMessage): void {

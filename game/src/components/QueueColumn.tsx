@@ -1,42 +1,76 @@
+import type { ComponentChild } from 'preact';
 import { ScoredQueueItem } from '../utils/messages';
 import { useTheme } from '../utils/theme';
 import { QueueCard } from './QueueCard';
 
 interface QueueColumnProps {
   label: string;
-  labelColor: string;
   items: ScoredQueueItem[];
   emptyMessage: string;
   isMobile?: boolean;
+  isPriority?: boolean;
+  onModerated: (postId: string) => void;
+  headerAction?: ComponentChild;
 }
 
-export function QueueColumn({ label, labelColor, items, emptyMessage, isMobile }: QueueColumnProps) {
+export function QueueColumn({ label, items, emptyMessage, isMobile, isPriority, onModerated, headerAction }: QueueColumnProps) {
   const { t } = useTheme();
+
+  const labelColor   = isPriority ? t.urgentBadge : t.textSecondary;
+  const headerBorder = isPriority
+    ? `3px solid ${t.urgentBadge}`
+    : `1px solid ${t.border}`;
 
   return (
     <div style={{ flex: isMobile ? 'none' : 1, display: 'flex', flexDirection: 'column' as const,
                   backgroundColor: t.bgMain, overflow: isMobile ? 'visible' : 'hidden' }}>
+      {/* Column header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    padding: '10px 14px', borderBottom: `2px solid ${labelColor}`, flexShrink: 0 }}>
-        <span style={{ fontFamily: "'Geist Mono', monospace", fontWeight: 500, fontSize: '11px',
-                       textTransform: 'uppercase' as const, letterSpacing: '0.16em', color: labelColor }}>
-          {label}
-        </span>
-        <span style={{ fontFamily: "'Geist Mono', monospace", fontWeight: 500,
-                       backgroundColor: t.bgElevated, color: t.textSecondary, fontSize: '11px',
-                       borderRadius: '20px', padding: '2px 8px', border: `1px solid ${t.border}` }}>
-          {items.length}
-        </span>
+                    padding: '12px 16px', borderBottom: headerBorder, flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{
+            fontFamily: "'Geist', sans-serif",
+            fontWeight: isPriority ? 700 : 600,
+            fontSize: isPriority ? '14px' : '13px',
+            textTransform: 'uppercase' as const,
+            letterSpacing: '0.1em',
+            color: labelColor,
+          }}>
+            {label}
+          </span>
+          <span style={{
+            fontFamily: "'Geist Mono', monospace",
+            fontWeight: 600,
+            fontSize: '12px',
+            backgroundColor: t.border,
+            color: t.textSecondary,
+            borderRadius: '20px',
+            padding: '2px 8px',
+          }}>
+            {items.length}
+          </span>
+        </div>
+        {headerAction}
       </div>
-      <div style={{ flex: isMobile ? 'none' : 1, overflowY: isMobile ? 'visible' : 'auto' as const,
-                    padding: '12px', display: 'flex', flexDirection: 'column' as const, gap: '6px' }}>
+
+      {/* Card list */}
+      <div style={{
+        flex: isMobile ? 'none' : 1,
+        overflowY: isMobile ? 'visible' : 'auto' as const,
+        padding: '12px',
+        display: 'flex',
+        flexDirection: 'column' as const,
+        gap: '8px',
+      }}>
         {items.length === 0 ? (
           <p style={{ fontFamily: "'Geist', sans-serif", color: t.textMuted, fontSize: '13px',
                       textAlign: 'center' as const, marginTop: '32px' }}>
             {emptyMessage}
           </p>
         ) : (
-          items.map((item) => <QueueCard key={item.postId} item={item} />)
+          items.map((item) => (
+            <QueueCard key={item.postId} item={item} onModerated={onModerated} />
+          ))
         )}
       </div>
     </div>

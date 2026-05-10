@@ -32,14 +32,20 @@ function AppInner() {
   const [cachedAt, setCachedAt] = useState<number>(Date.now());
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [isMobile, setIsMobile] = useState<boolean>(
-    typeof window !== 'undefined' && window.innerWidth < 500
+    typeof window !== 'undefined' && window.innerWidth < 640
   );
+  const [prioritySort, setPrioritySort] = useState<'severity' | 'oldest'>('severity');
+  const [wasEverPopulated, setWasEverPopulated] = useState(false);
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 500);
+    const handleResize = () => setIsMobile(window.innerWidth < 640);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  useEffect(() => {
+    if (items.length > 0) setWasEverPopulated(true);
+  }, [items.length]);
 
   useEffect(() => {
     const cleanup = onDevvitMessage((msg) => {
@@ -63,18 +69,45 @@ function AppInner() {
     sendToDevvit({ type: 'REFRESH' });
   };
 
+  const handleModerated = (postId: string) => {
+    setItems((prev) => prev.filter((i) => i.postId !== postId));
+  };
+
   const urgentItems = items.filter((i) => i.tier === 'urgent');
   const otherItems  = items.filter((i) => i.tier !== 'urgent');
   const crisisItems = items.filter(hasCrisisContent);
 
+  const sortedUrgentItems = prioritySort === 'oldest'
+    ? [...urgentItems].sort((a, b) => a.createdAt - b.createdAt)
+    : urgentItems;
+
   if (state === 'loading') return <EmptyState type="loading" />;
   if (state === 'error')   return <EmptyState type="error" message={errorMessage} onRetry={handleRefresh} />;
-  if (items.length === 0)  return <EmptyState type="empty" onRefresh={handleRefresh} />;
+  if (items.length === 0)  return <EmptyState type="empty" onRefresh={handleRefresh} allActioned={wasEverPopulated} />;
+
+  const sortToggle = (
+    <button
+      onClick={() => setPrioritySort((s) => s === 'severity' ? 'oldest' : 'severity')}
+      style={{
+        backgroundColor: 'transparent',
+        border: `1px solid ${t.border}`,
+        borderRadius: '6px',
+        padding: '3px 8px',
+        fontSize: '11px',
+        fontFamily: "'Geist Mono', monospace",
+        color: t.textSecondary,
+        cursor: 'pointer',
+        letterSpacing: '0.05em',
+      }}
+    >
+      {prioritySort === 'severity' ? 'BY SEVERITY' : 'BY AGE'}
+    </button>
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh',
                   backgroundColor: t.bgMain, color: t.textPrimary,
-                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+                  fontFamily: "'Geist', ui-sans-serif, system-ui, sans-serif",
                   overflow: 'hidden' }}>
       <StatsBar
         urgentCount={urgentItems.length}
@@ -89,17 +122,19 @@ function AppInner() {
                     overflowY: isMobile ? 'auto' : 'hidden' }}>
         <QueueColumn
           label="Priority"
-          labelColor="#ef4444"
-          items={urgentItems}
+          items={sortedUrgentItems}
           emptyMessage="No urgent items right now."
           isMobile={isMobile}
+          isPriority={true}
+          onModerated={handleModerated}
+          headerAction={sortToggle}
         />
         <QueueColumn
           label="Queue"
-          labelColor="#6b7280"
           items={otherItems}
           emptyMessage="No other items in queue."
           isMobile={isMobile}
+          onModerated={handleModerated}
         />
       </div>
     </div>

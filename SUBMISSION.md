@@ -52,6 +52,13 @@ removes it from its view in real time via the ModAction trigger — no stale
 items. The tool requires zero configuration after install and works on desktop
 and mobile.
 
+Mods can also customize which keywords trigger each severity tier from
+the app settings — a subreddit about medications can flag "overdose" as
+urgent, a gaming community can add "cheating" to review. Every Monday
+morning Triage sends the mod team a weekly digest modmail summarizing
+total reports processed, urgent items flagged, and crisis detections —
+turning Triage from a reactive tool into a data layer for community health.
+
 ---
 
 ## Project Impact
