@@ -24,6 +24,20 @@ Devvit.addSettings([
     type: 'string',
     defaultValue: '',
   },
+  {
+    name: 'routine_as_urgent',
+    label: 'Promote to Urgent',
+    helpText: 'Comma-separated default-routine reasons to treat as Urgent. Example: spam,repost',
+    type: 'string',
+    defaultValue: '',
+  },
+  {
+    name: 'urgent_as_routine',
+    label: 'Demote to Routine',
+    helpText: 'Comma-separated default-urgent reasons to treat as Routine. Example: self-harm,suicide',
+    type: 'string',
+    defaultValue: '',
+  },
 ]);
 
 // ─── Scheduler Job Definitions ────────────────────────────────────────────────
@@ -151,6 +165,7 @@ Devvit.addCustomPostType({
               type: 'QUEUE_DATA',
               items: cached.items,
               cachedAt: cached.cachedAt,
+              capped: cached.capped,
             } as unknown as JSONValue);
           } else {
             await refreshQueue(context);
@@ -159,6 +174,7 @@ Devvit.addCustomPostType({
               type: 'QUEUE_DATA',
               items: fresh?.items ?? [],
               cachedAt: fresh?.cachedAt ?? Date.now(),
+              capped: fresh?.capped,
             } as unknown as JSONValue);
           }
         } catch (err) {

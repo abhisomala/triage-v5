@@ -1,4 +1,5 @@
 import type { ComponentChild } from 'preact';
+import { useEffect } from 'preact/hooks';
 import { ScoredQueueItem } from '../utils/messages';
 import { useTheme } from '../utils/theme';
 import { QueueCard } from './QueueCard';
@@ -11,10 +12,27 @@ interface QueueColumnProps {
   isPriority?: boolean;
   onModerated: (postId: string) => void;
   headerAction?: ComponentChild;
+  urgentFlash?: boolean;
 }
 
-export function QueueColumn({ label, items, emptyMessage, isMobile, isPriority, onModerated, headerAction }: QueueColumnProps) {
+export function QueueColumn({ label, items, emptyMessage, isMobile, isPriority, onModerated, headerAction, urgentFlash }: QueueColumnProps) {
   const { t } = useTheme();
+
+  useEffect(() => {
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes card-enter {
+        from { opacity: 0; transform: translateY(8px); }
+        to   { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes urgent-flash {
+        0%, 100% { border-color: transparent; }
+        25%, 75% { border-color: #ff6b6b; }
+      }
+    `;
+    document.head.appendChild(style);
+    return () => document.head.removeChild(style);
+  }, []);
 
   const labelColor   = isPriority ? t.urgentBadge : t.textSecondary;
   const headerBorder = isPriority
@@ -22,8 +40,16 @@ export function QueueColumn({ label, items, emptyMessage, isMobile, isPriority, 
     : `1px solid ${t.border}`;
 
   return (
-    <div style={{ flex: isMobile ? 'none' : 1, display: 'flex', flexDirection: 'column' as const,
-                  backgroundColor: t.bgMain, overflow: isMobile ? 'visible' : 'hidden' }}>
+    <div style={{
+      flex: isMobile ? 'none' : 1,
+      display: 'flex',
+      flexDirection: 'column' as const,
+      backgroundColor: t.bgMain,
+      overflow: isMobile ? 'visible' : 'hidden',
+      border: '2px solid transparent',
+      borderRadius: '4px',
+      animation: urgentFlash ? 'urgent-flash 2s ease' : 'none',
+    }}>
       {/* Column header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                     padding: '12px 16px', borderBottom: headerBorder, flexShrink: 0 }}>
@@ -61,6 +87,7 @@ export function QueueColumn({ label, items, emptyMessage, isMobile, isPriority, 
         display: 'flex',
         flexDirection: 'column' as const,
         gap: '8px',
+        transition: 'all 0.3s ease',
       }}>
         {items.length === 0 ? (
           <p style={{ fontFamily: "'Geist', sans-serif", color: t.textMuted, fontSize: '13px',
@@ -68,8 +95,8 @@ export function QueueColumn({ label, items, emptyMessage, isMobile, isPriority, 
             {emptyMessage}
           </p>
         ) : (
-          items.map((item) => (
-            <QueueCard key={item.postId} item={item} onModerated={onModerated} />
+          items.map((item, index) => (
+            <QueueCard key={item.postId} item={item} entranceIndex={index} onModerated={onModerated} />
           ))
         )}
       </div>

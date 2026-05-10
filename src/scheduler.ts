@@ -60,22 +60,31 @@ export async function refreshQueue(context: TriggerContext): Promise<void> {
     // Read custom keywords from settings (subreddit-specific overrides)
     let customUrgent: string[] = [];
     let customReview: string[] = [];
+    let promoteToUrgent: string[] = [];
+    let demoteToRoutine: string[] = [];
     try {
-      const urgentSetting = await context.settings.get<string>('custom_urgent_keywords');
-      const reviewSetting = await context.settings.get<string>('custom_review_keywords');
-      if (urgentSetting) customUrgent = urgentSetting.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
-      if (reviewSetting) customReview = reviewSetting.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
+      const urgentSetting    = await context.settings.get<string>('custom_urgent_keywords');
+      const reviewSetting    = await context.settings.get<string>('custom_review_keywords');
+      const routineAsUrgent  = await context.settings.get<string>('routine_as_urgent');
+      const urgentAsRoutine  = await context.settings.get<string>('urgent_as_routine');
+      if (urgentSetting)   customUrgent    = urgentSetting.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
+      if (reviewSetting)   customReview    = reviewSetting.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
+      if (routineAsUrgent) promoteToUrgent = routineAsUrgent.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
+      if (urgentAsRoutine) demoteToRoutine = urgentAsRoutine.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
     } catch {
       // Settings not configured yet — use defaults only
     }
 
     const rawItems = await fetchModQueue(context);
-    const scoredItems: ScoredQueueItem[] = rawItems.map(item => scoreQueueItem(item, customUrgent, customReview));
+    const scoredItems: ScoredQueueItem[] = rawItems.map(item =>
+      scoreQueueItem(item, customUrgent, customReview, promoteToUrgent, demoteToRoutine)
+    );
     const sortedItems = sortScoredItems(scoredItems);
 
-    // Write scored queue and timestamp to Redis
+    // Write scored queue, timestamp, and cap flag to Redis
     await context.redis.set(getRedisKey(subredditName), JSON.stringify(sortedItems));
     await context.redis.set(getMetaKey(subredditName), String(Date.now()));
+    await context.redis.set(`triage:${subredditName}:capped`, rawItems.length >= 500 ? '1' : '0');
 
     console.log(`[triage] Cached ${sortedItems.length} items for r/${subredditName}`);
 
@@ -214,17 +223,19 @@ export async function sendWeeklyDigest(context: TriggerContext): Promise<void> {
 export async function getCachedQueue(
   context: TriggerContext,
   subredditName: string
-): Promise<{ items: ScoredQueueItem[]; cachedAt: number } | null> {
+): Promise<{ items: ScoredQueueItem[]; cachedAt: number; capped?: boolean } | null> {
   try {
-    const [raw, metaRaw] = await Promise.all([
+    const [raw, metaRaw, cappedRaw] = await Promise.all([
       context.redis.get(getRedisKey(subredditName)),
       context.redis.get(getMetaKey(subredditName)),
+      context.redis.get(`triage:${subredditName}:capped`),
     ]);
 
     if (!raw) return null;
 
     const items: ScoredQueueItem[] = JSON.parse(raw);
     const cachedAt = metaRaw ? parseInt(metaRaw, 10) : Date.now();
+    const capped = cappedRaw === '1';
 
     // Attach lastSeenAt from per-post Redis keys
     const itemsWithSeen = await Promise.all(
@@ -241,7 +252,7 @@ export async function getCachedQueue(
       })
     );
 
-    return { items: itemsWithSeen, cachedAt };
+    return { items: itemsWithSeen, cachedAt, capped };
   } catch (err) {
     console.error('[triage] getCachedQueue error:', err);
     return null;

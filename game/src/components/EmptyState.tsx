@@ -83,17 +83,7 @@ export function EmptyState({ type, message, onRetry, onRefresh, allActioned }: E
                     padding: '40px 32px', overflowY: 'auto' as const }}>
         <div style={{ display: 'flex', flexDirection: 'column' as const, alignItems: 'center',
                       gap: '16px', maxWidth: '380px', width: '100%', textAlign: 'center' as const }}>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 64 64"
-            width="40"
-            height="40"
-            style={{ color: t.accent, flexShrink: 0, animation: 'triage-logo-pulse 2s infinite ease-in-out' }}
-          >
-            <rect x="6"  y="14" width="52" height="10" rx="3" fill="currentColor"/>
-            <rect x="14" y="28" width="36" height="10" rx="3" fill="currentColor" opacity=".75"/>
-            <rect x="22" y="42" width="20" height="10" rx="3" fill="currentColor" opacity=".5"/>
-          </svg>
+          
 
           <p style={{ fontFamily: "'Geist', sans-serif", fontSize: '18px', fontWeight: '600',
                       color: t.textPrimary, margin: 0 }}>

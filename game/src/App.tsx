@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { ScoredQueueItem, sendToDevvit, onDevvitMessage } from './utils/messages';
 import { ThemeContext, DARK, LIGHT, useTheme } from './utils/theme';
 import { StatsBar } from './components/StatsBar';
@@ -36,6 +36,10 @@ function AppInner() {
   );
   const [prioritySort, setPrioritySort] = useState<'severity' | 'oldest'>('severity');
   const [wasEverPopulated, setWasEverPopulated] = useState(false);
+  const [capped, setCapped] = useState(false);
+  const [secondsUntilRefresh, setSecondsUntilRefresh] = useState(60);
+  const [urgentFlash, setUrgentFlash] = useState(false);
+  const prevUrgentIds = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 640);
@@ -50,9 +54,20 @@ function AppInner() {
   useEffect(() => {
     const cleanup = onDevvitMessage((msg) => {
       if (msg.type === 'QUEUE_DATA') {
-        setItems(msg.items);
+        const deduped = msg.items.filter(
+          (item, index, self) => index === self.findIndex((i) => i.postId === item.postId)
+        );
+        setItems(deduped);
         setCachedAt(msg.cachedAt);
+        setCapped(msg.capped ?? false);
         setState('loaded');
+        const newUrgentIds = new Set(deduped.filter((i) => i.tier === 'urgent').map((i) => i.postId));
+        const hasNewUrgent = [...newUrgentIds].some((id) => !prevUrgentIds.current.has(id));
+        prevUrgentIds.current = newUrgentIds;
+        if (hasNewUrgent && prevUrgentIds.current.size > 0) {
+          setUrgentFlash(true);
+          setTimeout(() => setUrgentFlash(false), 2000);
+        }
       } else if (msg.type === 'LOADING') {
         setState('loading');
       } else if (msg.type === 'ERROR') {
@@ -64,8 +79,22 @@ function AppInner() {
     return cleanup;
   }, []);
 
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setSecondsUntilRefresh((s) => {
+        if (s <= 1) {
+          sendToDevvit({ type: 'REFRESH' });
+          return 60;
+        }
+        return s - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
   const handleRefresh = () => {
     setState('loading');
+    setSecondsUntilRefresh(60);
     sendToDevvit({ type: 'REFRESH' });
   };
 
@@ -114,6 +143,8 @@ function AppInner() {
         totalCount={items.length}
         cachedAt={cachedAt}
         onRefresh={handleRefresh}
+        capped={capped}
+        secondsUntilRefresh={secondsUntilRefresh}
       />
       {crisisItems.length > 0 && <CrisisBanner count={crisisItems.length} />}
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden', gap: '1px',
@@ -128,6 +159,7 @@ function AppInner() {
           isPriority={true}
           onModerated={handleModerated}
           headerAction={sortToggle}
+          urgentFlash={urgentFlash}
         />
         <QueueColumn
           label="Queue"

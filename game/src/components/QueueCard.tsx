@@ -5,9 +5,10 @@ import { useTheme } from '../utils/theme';
 interface QueueCardProps {
   item: ScoredQueueItem;
   onModerated: (postId: string) => void;
+  entranceIndex?: number;
 }
 
-export function QueueCard({ item, onModerated }: QueueCardProps) {
+export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) {
   const { t } = useTheme();
   const [approveHovered, setApproveHovered] = useState(false);
   const [removeHovered, setRemoveHovered]   = useState(false);
@@ -64,10 +65,12 @@ export function QueueCard({ item, onModerated }: QueueCardProps) {
       gap: '8px',
       position: 'relative' as const,
       opacity: fadeOut ? 0 : 1,
-      transform: fadeOut ? 'translateX(-8px)' : 'translateX(0)',
+      transform: fadeOut ? 'translateX(-8px) scale(0.98)' : 'translateX(0) scale(1)',
       transition: 'opacity 0.3s ease, transform 0.3s ease',
       overflow: fadeOut ? 'hidden' as const : 'visible' as const,
       maxHeight: fadeOut ? '0' : 'none',
+      animation: 'card-enter 0.2s ease both',
+      animationDelay: `${Math.min(entranceIndex ?? 0, 10) * 40}ms`,
     }}>
       {/* Success overlay shown during the 800ms window before fade */}
       {moderated && !fadeOut && (

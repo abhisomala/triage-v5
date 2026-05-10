@@ -21,7 +21,7 @@ export interface ScoredQueueItem {
 
 // Message types for WebView <-> Devvit backend communication
 export type DevvitToWebMessage =
-  | { type: 'QUEUE_DATA'; items: ScoredQueueItem[]; cachedAt: number }
+  | { type: 'QUEUE_DATA'; items: ScoredQueueItem[]; cachedAt: number; capped?: boolean }
   | { type: 'LOADING' }
   | { type: 'ERROR'; message: string }
   | { type: 'MODERATE_SUCCESS'; postId: string; action: 'approve' | 'remove' }

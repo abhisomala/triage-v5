@@ -23,8 +23,28 @@ function classifyReasons(
   userReportReasons: string[],
   modReportReasons: string[],
   customUrgentKeywords: string[] = [],
-  customReviewKeywords: string[] = []
+  customReviewKeywords: string[] = [],
+  promoteToUrgent: string[] = [],
+  demoteToRoutine: string[] = []
 ): { tier: Tier; topReason: string } {
+  const allReasons = [...modReportReasons, ...userReportReasons];
+
+  // Check demotions — explicit override to routine (runs before all other logic)
+  for (const keyword of demoteToRoutine) {
+    if (reasonsContainKeyword(allReasons, keyword)) {
+      const match = allReasons.find((r) => r.toLowerCase().includes(keyword)) ?? keyword;
+      return { tier: 'routine', topReason: match };
+    }
+  }
+
+  // Check promotions — explicit override to urgent
+  for (const keyword of promoteToUrgent) {
+    if (reasonsContainKeyword(allReasons, keyword)) {
+      const match = allReasons.find((r) => r.toLowerCase().includes(keyword)) ?? keyword;
+      return { tier: 'urgent', topReason: match };
+    }
+  }
+
   if (modReportReasons.length > 0) {
     // Check urgent keywords
     for (const keyword of [...customUrgentKeywords, ...URGENT_KEYWORDS]) {
@@ -43,8 +63,6 @@ function classifyReasons(
     // Mod flagged but no keyword match — routine
     return { tier: 'routine', topReason: modReportReasons[0] };
   }
-
-  const allReasons = [...modReportReasons, ...userReportReasons];
 
   // Check custom urgent keywords first (subreddit-specific overrides)
   for (const keyword of customUrgentKeywords) {
@@ -96,13 +114,17 @@ const TIER_SCORES: Record<Tier, number> = {
 export function scoreQueueItem(
   raw: RawQueueItem,
   customUrgentKeywords: string[] = [],
-  customReviewKeywords: string[] = []
+  customReviewKeywords: string[] = [],
+  promoteToUrgent: string[] = [],
+  demoteToRoutine: string[] = []
 ): ScoredQueueItem {
   const { tier, topReason } = classifyReasons(
     raw.userReportReasons,
     raw.modReportReasons,
     customUrgentKeywords,
-    customReviewKeywords
+    customReviewKeywords,
+    promoteToUrgent,
+    demoteToRoutine
   );
 
   return {

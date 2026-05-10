@@ -11,10 +11,10 @@ export interface RawQueueItem {
   createdAt: number;
 }
 
-// Maximum items to fetch per queue pull.
-// Reddit queues can be large — 100 is a reasonable cap that keeps scoring fast.
-// Mods with queues > 100 will see the 100 most recently reported items.
-const QUEUE_FETCH_LIMIT = 100;
+// Hard cap on items fetched per queue pull.
+// The Devvit listing is an async iterable that handles pagination internally.
+// We break at 500 and warn in the log if hit.
+const QUEUE_FETCH_LIMIT = 500;
 
 /**
  * Fetches the current mod queue for the subreddit and normalizes each item
@@ -51,7 +51,10 @@ export async function fetchModQueue(context: TriggerContext): Promise<RawQueueIt
     for await (const post of listing) {
       const normalized = normalizePost(post, subredditName);
       if (normalized) items.push(normalized);
-      if (items.length >= QUEUE_FETCH_LIMIT) break;
+      if (items.length >= QUEUE_FETCH_LIMIT) {
+        console.log(`[triage] WARNING: queue cap hit at ${QUEUE_FETCH_LIMIT} items — some items may not be scored`);
+        break;
+      }
     }
 
     console.log(`[triage] fetchModQueue: ${items.length} items for r/${subredditName}`);
