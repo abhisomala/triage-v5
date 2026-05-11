@@ -6,10 +6,10 @@ Fill in YOUR_REDDIT_USERNAME and YOUR_APP_LISTING_URL before submitting.
 ---
 
 ## App listing
-YOUR_APP_LISTING_URL
+[YOUR_APP_LISTING_URL](https://developers.reddit.com/apps/triage-hackaton)
 
 ## Reddit username(s)
-YOUR_REDDIT_USERNAME
+DowntownRecording250
 
 ---
 

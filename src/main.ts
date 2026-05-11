@@ -116,7 +116,7 @@ Devvit.addCustomPostType({
     // Tracks whether the WebView should be open. Starts true so it opens immediately.
     // Reset to false via onUnmount so the platform can close it without a re-render
     // immediately re-triggering mount().
-    const [webViewOpen, setWebViewOpen] = useState(true);
+    const [webViewOpen, setWebViewOpen] = useState(false);
 
     const webView = useWebView<JSONValue, JSONValue>({
       url: 'index.html',
@@ -196,17 +196,14 @@ Devvit.addCustomPostType({
 
     // Fallback blocks UI — visible while the WebView loads, or after the user closes it.
     return Devvit.createElement(
-      'vstack',
-      { height: '100%', width: '100%', alignment: 'center middle', gap: 'medium' },
-      Devvit.createElement('text', { size: 'large', weight: 'bold' }, 'Triage'),
-      ...(!webViewOpen
-        ? [Devvit.createElement(
-            'button',
-            { onPress: () => setWebViewOpen(true) },
-            'Open Triage'
-          )]
-        : [])
-    );
+  'vstack',
+  { height: '100%', width: '100%', alignment: 'center middle', gap: 'medium' },
+  Devvit.createElement(
+    'button',
+    { onPress: () => setWebViewOpen(true) },
+    'Open Triage'
+  )
+);
   },
 });
 
@@ -234,71 +231,6 @@ Devvit.addMenuItem({
       console.error('[triage] Open Triage error:', err);
       ui.showToast('Failed to open Triage.');
     }
-  },
-});
-
-// ─── Mod Menu Item — Seed Demo Data ──────────────────────────────────────────
-// Remove before publishing to App Directory.
-Devvit.addMenuItem({
-  label: 'Seed Triage Demo Data',
-  location: 'subreddit',
-  forUserType: 'moderator',
-  onPress: async (_event, context) => {
-    const { reddit, ui } = context;
-
-    try {
-      const subreddit = await reddit.getCurrentSubreddit();
-
-      const existing = await getCachedQueue(context, subreddit.name);
-      if (existing && existing.items.length >= 5) {
-        ui.showToast('Queue already seeded. Clear existing posts first.');
-        return;
-      }
-
-      const demoItems = [
-        { title: 'I have been thinking about ending my life', reportReason: 'self-harm' },
-        { title: 'Threatening messages being sent to multiple users in comments', reportReason: 'harassment' },
-        { title: 'This post contains completely false medical information', reportReason: 'misinformation' },
-        { title: 'This is clearly off topic for this subreddit', reportReason: 'off-topic' },
-        { title: 'Repost from last week - same image different account', reportReason: 'spam' },
-      ];
-
-      ui.showToast('Seeding demo data...');
-
-      for (const item of demoItems) {
-        try {
-          const post = await reddit.submitPost({
-            subredditName: subreddit.name,
-            title: item.title,
-            text: 'Demo post created by Triage seed tool.',
-          });
-          await (reddit as any).report(post, { reason: item.reportReason });
-        } catch (postErr) {
-          console.error(`[triage] Failed to seed post: ${item.title}`, postErr);
-        }
-      }
-
-      await refreshQueue(context);
-      ui.showToast('Demo data seeded! Open Triage to see sorted results.');
-    } catch (err) {
-      console.error('[triage] Seed Demo Data error:', err);
-      ui.showToast('Seeding failed. Check console.');
-    }
-  },
-});
-
-// ─── Mod Menu Item — Clear Queue Cache ───────────────────────────────────────
-// Remove before publishing to App Directory.
-Devvit.addMenuItem({
-  label: 'Clear Triage Queue',
-  location: 'subreddit',
-  forUserType: 'moderator',
-  onPress: async (_event, context) => {
-    const { reddit, ui } = context;
-    const subreddit = await reddit.getCurrentSubreddit();
-    await context.redis.del(getRedisKey(subreddit.name));
-    await context.redis.del(getMetaKey(subreddit.name));
-    ui.showToast('Queue cache cleared. Refresh Triage to reload.');
   },
 });
 
