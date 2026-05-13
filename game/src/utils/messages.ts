@@ -1,5 +1,4 @@
-// Mirror of src/types.ts — kept in sync manually.
-// Cannot import directly from backend because this runs in the browser.
+import { navigateTo } from '@devvit/web/client';
 
 export type Tier = 'urgent' | 'review' | 'routine';
 
@@ -14,42 +13,56 @@ export interface ScoredQueueItem {
   userReportReasons: string[];
   modReportReasons: string[];
   topReason: string;
-  reportCount: number;     // total reports: userReportReasons.length + modReportReasons.length
+  reportCount: number;
   createdAt: number;
   cachedAt: number;
-  lastSeenAt?: number;     // Unix timestamp ms — when a mod last actioned this, undefined = unreviewed
+  lastSeenAt?: number;
 }
 
-export type DevvitToWebMessage =
-  | { type: 'QUEUE_DATA'; items: ScoredQueueItem[]; cachedAt: number; capped?: boolean }
-  | { type: 'LOADING' }
-  | { type: 'ERROR'; message: string }
-  | { type: 'MODERATE_SUCCESS'; postId: string; action: 'approve' | 'remove' }
-  | { type: 'MODERATE_ERROR'; postId: string; message: string };
-
-export type WebToDevvitMessage =
-  | { type: 'READY' }
-  | { type: 'REFRESH' }
-  | { type: 'NAVIGATE'; url: string }
-  | { type: 'MODERATE'; action: 'approve' | 'remove'; postId: string };
-
-// Send a message from WebView to Devvit backend
-export function sendToDevvit(message: WebToDevvitMessage): void {
-  window.parent.postMessage(message, '*');
+export interface QueueResponse {
+  items: ScoredQueueItem[];
+  cachedAt: number;
+  capped?: boolean;
 }
 
-// Register a handler for messages coming from Devvit backend to WebView.
-// Devvit wraps outbound messages as: { type: 'devvit-message', data: { message: payload } }
-export function onDevvitMessage(
-  handler: (message: DevvitToWebMessage) => void
-): () => void {
-  const listener = (event: MessageEvent) => {
-    if (event.data?.type !== 'devvit-message') return;
-    const payload = event.data?.data?.message;
-    if (payload && typeof payload === 'object' && 'type' in payload) {
-      handler(payload as DevvitToWebMessage);
-    }
-  };
-  window.addEventListener('message', listener);
-  return () => window.removeEventListener('message', listener);
+export interface ActionRecord {
+  postId: string;
+  title: string;
+  action: 'approve' | 'remove';
+  timestamp: number;
+}
+
+export async function fetchQueue(): Promise<QueueResponse> {
+  const res = await fetch('/api/queue');
+  if (!res.ok) throw new Error(`Queue fetch failed: ${res.status}`);
+  return res.json() as Promise<QueueResponse>;
+}
+
+export async function moderatePost(postId: string, action: 'approve' | 'remove', title?: string): Promise<void> {
+  const res = await fetch('/api/moderate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ postId, action, title }),
+  });
+  if (!res.ok) throw new Error(`Moderate failed: ${res.status}`);
+}
+
+export async function fetchActions(): Promise<ActionRecord[]> {
+  const res = await fetch('/api/actions');
+  if (!res.ok) throw new Error(`Actions fetch failed: ${res.status}`);
+  const data = await res.json() as { actions: ActionRecord[] };
+  return data.actions;
+}
+
+export async function undoAction(postId: string, originalAction: 'approve' | 'remove', timestamp: number): Promise<void> {
+  const res = await fetch('/api/undo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ postId, originalAction, timestamp }),
+  });
+  if (!res.ok) throw new Error(`Undo failed: ${res.status}`);
+}
+
+export function navigateToUrl(url: string): void {
+  navigateTo(url);
 }

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ScoredQueueItem, sendToDevvit, onDevvitMessage } from './utils/messages';
+import { ScoredQueueItem, fetchQueue } from './utils/messages';
 import { ThemeContext, DARK, LIGHT, useTheme } from './utils/theme';
 import { StatsBar } from './components/StatsBar';
 import { QueueColumn } from './components/QueueColumn';
 import { EmptyState } from './components/EmptyState';
 import { CrisisBanner } from './components/CrisisBanner';
+import { ActionLog } from './components/ActionLog';
 
 type AppState = 'loading' | 'loaded' | 'error';
 
@@ -40,6 +41,7 @@ function AppInner() {
   const [secondsUntilRefresh, setSecondsUntilRefresh] = useState(60);
   const [urgentFlash, setUrgentFlash] = useState(false);
   const prevUrgentIds = useRef<Set<string>>(new Set());
+  const loadRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 640);
@@ -52,15 +54,18 @@ function AppInner() {
   }, [items.length]);
 
   useEffect(() => {
-    const cleanup = onDevvitMessage((msg) => {
-      if (msg.type === 'QUEUE_DATA') {
-        const deduped = msg.items.filter(
+    const load = async () => {
+      setState('loading');
+      try {
+        const data = await fetchQueue();
+        const deduped = data.items.filter(
           (item, index, self) => index === self.findIndex((i) => i.postId === item.postId)
         );
         setItems(deduped);
-        setCachedAt(msg.cachedAt);
-        setCapped(msg.capped ?? false);
+        setCachedAt(data.cachedAt);
+        setCapped(data.capped ?? false);
         setState('loaded');
+
         const newUrgentIds = new Set(deduped.filter((i) => i.tier === 'urgent').map((i) => i.postId));
         const hasNewUrgent = [...newUrgentIds].some((id) => !prevUrgentIds.current.has(id));
         prevUrgentIds.current = newUrgentIds;
@@ -68,22 +73,21 @@ function AppInner() {
           setUrgentFlash(true);
           setTimeout(() => setUrgentFlash(false), 2000);
         }
-      } else if (msg.type === 'LOADING') {
-        setState('loading');
-      } else if (msg.type === 'ERROR') {
-        setErrorMessage(msg.message);
+      } catch {
+        setErrorMessage('Failed to load queue. Please try again.');
         setState('error');
       }
-    });
-    sendToDevvit({ type: 'READY' });
-    return cleanup;
+    };
+
+    loadRef.current = load;
+    load();
   }, []);
 
   useEffect(() => {
     const interval = setInterval(() => {
       setSecondsUntilRefresh((s) => {
         if (s <= 1) {
-          sendToDevvit({ type: 'REFRESH' });
+          loadRef.current();
           return 60;
         }
         return s - 1;
@@ -93,9 +97,8 @@ function AppInner() {
   }, []);
 
   const handleRefresh = () => {
-    setState('loading');
     setSecondsUntilRefresh(60);
-    sendToDevvit({ type: 'REFRESH' });
+    loadRef.current();
   };
 
   const handleModerated = (postId: string) => {
@@ -103,7 +106,7 @@ function AppInner() {
   };
 
   const urgentItems = items.filter((i) => i.tier === 'urgent');
-  const otherItems  = items.filter((i) => i.tier !== 'urgent');
+  const otherItems = items.filter((i) => i.tier !== 'urgent');
   const crisisItems = items.filter(hasCrisisContent);
 
   const sortedUrgentItems = prioritySort === 'oldest'
@@ -111,8 +114,8 @@ function AppInner() {
     : urgentItems;
 
   if (state === 'loading') return <EmptyState type="loading" />;
-  if (state === 'error')   return <EmptyState type="error" message={errorMessage} onRetry={handleRefresh} />;
-  if (items.length === 0)  return <EmptyState type="empty" onRefresh={handleRefresh} allActioned={wasEverPopulated} />;
+  if (state === 'error') return <EmptyState type="error" message={errorMessage} onRetry={handleRefresh} />;
+  if (items.length === 0) return <EmptyState type="empty" onRefresh={handleRefresh} allActioned={wasEverPopulated} />;
 
   const sortToggle = (
     <button
@@ -134,10 +137,12 @@ function AppInner() {
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh',
-                  backgroundColor: t.bgMain, color: t.textPrimary,
-                  fontFamily: "'Geist', ui-sans-serif, system-ui, sans-serif",
-                  overflow: 'hidden' }}>
+    <div style={{
+      display: 'flex', flexDirection: 'column', height: '100vh',
+      backgroundColor: t.bgMain, color: t.textPrimary,
+      fontFamily: "'Geist', ui-sans-serif, system-ui, sans-serif",
+      overflow: 'hidden',
+    }}>
       <StatsBar
         urgentCount={urgentItems.length}
         totalCount={items.length}
@@ -147,10 +152,12 @@ function AppInner() {
         secondsUntilRefresh={secondsUntilRefresh}
       />
       {crisisItems.length > 0 && <CrisisBanner count={crisisItems.length} />}
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden', gap: '1px',
-                    backgroundColor: t.border,
-                    flexDirection: isMobile ? 'column' : 'row',
-                    overflowY: isMobile ? 'auto' : 'hidden' }}>
+      <div style={{
+        display: 'flex', flex: 1, overflow: 'hidden', gap: '1px',
+        backgroundColor: t.border,
+        flexDirection: isMobile ? 'column' : 'row',
+        overflowY: isMobile ? 'auto' : 'hidden',
+      }}>
         <QueueColumn
           label="Priority"
           items={sortedUrgentItems}
@@ -168,6 +175,7 @@ function AppInner() {
           isMobile={isMobile}
           onModerated={handleModerated}
         />
+        <ActionLog />
       </div>
     </div>
   );

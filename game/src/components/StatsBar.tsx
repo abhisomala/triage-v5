@@ -6,8 +6,8 @@ interface StatsBarProps {
   totalCount: number;
   cachedAt: number;
   onRefresh: () => void;
-  capped?: boolean;
-  secondsUntilRefresh?: number;
+  capped: boolean;
+  secondsUntilRefresh: number;
 }
 
 export function StatsBar({ urgentCount, totalCount, cachedAt, onRefresh, capped, secondsUntilRefresh }: StatsBarProps) {

@@ -1,0 +1,22 @@
+{
+  "name": "triage-hackaton",
+  "post": {
+    "dir": "dist/client",
+    "entrypoints": {
+      "default": {
+        "entry": "index.html",
+        "height": "tall",
+        "inline": false
+      }
+    }
+  },
+  "blocks": {
+    "entry": "src/main.ts"
+  },
+  "server": {
+    "entry": "index.cjs"
+  },
+  "dev": {
+    "subreddit": "triage_hackaton_dev"
+  }
+}

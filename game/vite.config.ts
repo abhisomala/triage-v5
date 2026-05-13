@@ -3,9 +3,12 @@ import preact from '@preact/preset-vite';
 
 export default defineConfig({
   plugins: [preact()],
+
+  // 🔴 THIS FIXES DEVVIT BROWSER LOADING
+  base: './',
+
   build: {
-    // Output goes to /webroot at project root — Devvit serves this directory
-    outDir: '../webroot',
+    outDir: '../dist/client',
     emptyOutDir: true,
   },
 });

@@ -2,8 +2,27 @@
 
 ## What this app is
 A Devvit (Reddit Developer Platform) app that sorts the mod queue by severity.
-Backend runs on Reddit's servers. Frontend is a Preact WebView.
-SDK version: check package.json — currently @devvit/public-api ~0.12.x
+Backend runs on Reddit's servers. Frontend is a Preact app served via Devvit Web.
+SDK version: check package.json — currently @devvit/public-api ~0.12.x + @devvit/web ~0.12.x
+
+---
+
+## Architecture (Devvit Web — migrated May 12 2026)
+
+The app uses the Devvit Web system (not deprecated `addCustomPostType`).
+
+**Three entry points defined in `devvit.json`:**
+- `post` → `game/index.html` (source), built to `dist/client/`
+- `blocks` → `src/main.ts` (triggers, scheduler, settings, menu item)
+- `server` → `dist/server/index.cjs` (Express server, built from `src/server/index.ts`)
+
+**Data flow:**
+- Frontend calls `GET /api/queue` → Express server reads Redis cache (or triggers refresh)
+- Frontend calls `POST /api/moderate` → Express server calls `reddit.approve/remove`
+- Frontend auto-refreshes every 60 seconds via countdown timer
+- No postMessage / WebView messaging — pure HTTP fetch
+
+**Navigation:** `navigateTo(url)` from `@devvit/web/client` (dynamic import in `navigateToUrl()`)
 
 ---
 
@@ -25,52 +44,19 @@ for await (const post of listing) { ... }
 await context.redis.set(key, value, { expiration: new Date(Date.now() + 1800 * 1000) });
 ```
 
-**WebView rendering — use useWebView hook, not ui.webView() or Devvit.createElement('webview'):**
+**Custom post creation — Devvit Web style:**
 ```typescript
-import { useWebView, useState } from '@devvit/public-api';
-
-// IMPORTANT: gate mount() on a useState flag. Calling mount() unconditionally on every
-// render causes an infinite loop: platform close → _invalidate() re-render → mount() → open.
-// onUnmount fires before the re-render, so the flag is already false when render runs.
-const [webViewOpen, setWebViewOpen] = useState(true);
-const webView = useWebView({
-  url: 'index.html',
-  onMessage: async (msg, hook) => { ... },
-  onUnmount: () => setWebViewOpen(false),
-});
-if (webViewOpen) { webView.mount(); }
-return Devvit.createElement('vstack', { height: '100%', width: '100%', alignment: 'center middle' });
-```
-
-**Sending messages backend → frontend — use hook.postMessage inside onMessage:**
-```typescript
-onMessage: async (msg, hook) => {
-  hook.postMessage({ type: 'QUEUE_DATA', ... });
-}
-```
-
-**Sending messages frontend → backend — STATUS: UNVERIFIED**
-`window.parent.postMessage(message, '*')` is currently used in `game/src/utils/messages.ts`.
-This may be wrong for useWebView. If messages aren't reaching the backend, check
-node_modules/@devvit/public-api for the correct WebView→backend postMessage pattern.
-This is the current blocker as of May 9 2026.
-
-**Custom post creation — requires preview, not text:**
-```typescript
-await reddit.submitPost({
-  subredditName,
-  title: 'Triage — Mod Queue Priority View',
-  preview: Devvit.createElement(
-    'vstack', { height: '100%', width: '100%', alignment: 'center middle' },
-    Devvit.createElement('text', { size: 'large' }, 'Loading Triage...')
-  ),
+const post = await (reddit as any).submitCustomPost({
+  subredditName: subreddit.name,
+  title: 'Triage - Mod Queue Priority View',
+  entry: 'default',
 });
 ```
-Using `text: ''` creates a regular Reddit post — the custom post renderer never fires.
+`submitCustomPost` is not yet typed in `@devvit/public-api` — cast via `as any`.
 
 **Context types:**
 - Trigger handlers and scheduler jobs: use `TriggerContext` not `Context`
-- `Context` requires `ui` which triggers don't have
+- Server routes: import `context` from `@devvit/web/server`, cast to `TriggerContext`
 
 **Devvit.configure — scheduler is NOT a valid field:**
 ```typescript
@@ -80,30 +66,26 @@ Devvit.configure({ redditAPI: true, redis: true, scheduler: true }); // WRONG �
 
 **Type imports that exist in this SDK version:**
 ```typescript
-import { Devvit, TriggerContext, useWebView } from '@devvit/public-api';
-import type { JSONValue } from '@devvit/public-api';
+import { Devvit, TriggerContext } from '@devvit/public-api';
 ```
-`ScheduledJobEvent` does NOT exist — do not import it.
+`useWebView`, `useState`, `JSONValue`, `ScheduledJobEvent` — do NOT import, no longer used.
 
 ---
 
 ## Build and deploy sequence
-Always follow this exact order. Never upload without rebuilding first.
 
 ```powershell
-# 1. Build frontend (required before every upload)
-cd game
-npm run build
-cd ..
-
-# 2. Type check
-npx tsc --noEmit
-
-# 3. Upload
-npm run upload
+npm run build   # builds server (vite SSR → dist/server/index.cjs) + client (vite → dist/client/)
+npm run upload  # runs build then devvit upload
 ```
 
-Skipping step 1 uploads stale WebView assets. The runtime will run old frontend code.
+Or individually:
+```powershell
+npm run build:server   # vite SSR build of src/server/index.ts
+npm run build:client   # cd game && npm run build
+npm run typecheck      # tsc --noEmit (backend)
+cd game && npm run typecheck  # tsc --noEmit (frontend)
+```
 
 ---
 
@@ -111,40 +93,49 @@ Skipping step 1 uploads stale WebView assets. The runtime will run old frontend 
 
 ```
 triage-v5/
+├── devvit.json                 Devvit Web config (post/blocks/server entrypoints)
+├── devvit.yaml                 App metadata and capabilities (redis, scheduler, settings)
 ├── src/                        Devvit backend — TypeScript, runs on Reddit servers
-│   ├── main.ts                 Entry point: menu items, triggers, custom post type
+│   ├── main.ts                 Entry point: menu items, triggers, settings (blocks)
 │   ├── scheduler.ts            Redis cache, queue refresh, crisis notification
 │   ├── scorer.ts               Severity scoring — pure function, no Devvit deps
 │   ├── keywords.ts             Keyword lists for urgent/review/routine tiers
 │   ├── queue.ts                getModQueue wrapper + normalizePost
-│   └── types.ts                Shared types — MUST stay in sync with messages.ts
-├── game/                       Preact frontend — runs inside Devvit WebView
-│   ├── index.html              Vite entry point — required for build
+│   ├── types.ts                Shared types — MUST stay in sync with messages.ts
+│   └── server/
+│       ├── index.ts            Express server: GET /api/queue, POST /api/moderate
+│       └── vite.config.ts      SSR build config for the server
+├── game/                       Preact frontend — Devvit Web client
+│   ├── index.html              Vite entry point
 │   └── src/
 │       ├── App.tsx             Root component, crisis detection, mobile layout
 │       ├── main.tsx            Mounts Preact app
 │       ├── components/         StatsBar, QueueColumn, QueueCard, SeverityBadge,
 │       │                       CrisisBanner, EmptyState
 │       └── utils/
-│           └── messages.ts     WebView↔backend messaging — MUST stay in sync with types.ts
-└── webroot/                    Built frontend output — NEVER edit manually
+│           └── messages.ts     fetchQueue(), moderatePost(), navigateToUrl()
+├── dist/
+│   ├── client/                 Built frontend (served by Devvit Web)
+│   └── server/
+│       └── index.cjs           Built Express server (run by Devvit Web)
+└── webroot/                    OBSOLETE — ignore, no longer used
 ```
 
 ---
 
 ## Type sync rule
 `src/types.ts` and `game/src/utils/messages.ts` define the same types independently
-(frontend can't import from backend). If you change `ScoredQueueItem` or message
-types in one file, make the identical change in the other file immediately.
+(frontend can't import from backend). If you change `ScoredQueueItem` in one file,
+make the identical change in the other file immediately.
 
 ---
 
 ## Do not touch
-- `webroot/` — generated by Vite, overwritten on every build
+- `dist/` — generated by builds, overwritten every build
+- `webroot/` — obsolete, no longer used or served
 - Do not add `scheduler: true` to `Devvit.configure()`
 - Do not use `Context` type — use `TriggerContext`
-- Do not use `ui.webView()` as a block factory — it's a message sender only
-- Do not use `Devvit.createElement('webview', ...)` — not a valid intrinsic
+- Do not use `useWebView`, `addCustomPostType` — deprecated, app review will reject
 - Do not use `expiration: number` in Redis set — use `expiration: new Date(...)`
 
 ---
@@ -158,6 +149,8 @@ in try/catch — returns undefined if not yet configured, falls back to default 
 Settings names:
 - `custom_urgent_keywords` — comma-separated, checked before default URGENT_KEYWORDS
 - `custom_review_keywords` — comma-separated, checked before default REVIEW_KEYWORDS
+- `routine_as_urgent` — reasons to promote from routine to urgent
+- `urgent_as_routine` — reasons to demote from urgent to routine
 
 `devvit.yaml` must include `settings` in capabilities (already added).
 
@@ -174,12 +167,10 @@ The digest is sent to `r/{subredditName}` via `sendPrivateMessage` then counters
 
 ---
 
-## Current status (May 9 2026)
-- Backend: fully working — getModQueue fetches correctly, Redis caches, crisis notification fires
-- WebView: renders loading state — frontend is live
-- Blocker: READY message from frontend not reaching backend onMessage handler
-  - Suspect: window.parent.postMessage may be wrong for useWebView pattern
-  - Next step: check node_modules/@devvit/public-api for correct frontend→backend postMessage API
+## Current status (May 12 2026)
+- Migrated to Devvit Web — `addCustomPostType` removed, Express server added
+- Build is clean: server + client both compile without errors or warnings
+- Ready to upload and test on r/triage_hackaton_dev
 
 ## Subreddit
 Playtest subreddit: r/triage_hackaton_dev

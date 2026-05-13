@@ -1,7 +1,5 @@
 import { Devvit, TriggerContext, useWebView, useState } from '@devvit/public-api';
-import type { JSONValue } from '@devvit/public-api';
 import { refreshQueue, getCachedQueue, getRedisKey, getMetaKey, getSeenKey, sendWeeklyDigest } from './scheduler.js';
-import type { DevvitToWebMessage, WebToDevvitMessage } from './types.js';
 
 Devvit.configure({
   redditAPI: true,
@@ -67,7 +65,7 @@ Devvit.addTrigger({
     });
     await context.scheduler.runJob({
       name: 'weekly_digest',
-      cron: '0 9 * * 1', // Every Monday at 9am UTC
+      cron: '0 9 * * 1',
     });
     console.log('[triage] Scheduler started');
   },
@@ -105,105 +103,27 @@ Devvit.addTrigger({
   },
 });
 
-// ─── Custom Post Type (WebView host) ─────────────────────────────────────────
+// ─── Custom Post Type ─────────────────────────────────────────────────────────
 Devvit.addCustomPostType({
   name: 'Triage',
-  description: 'Severity-sorted mod queue',
   height: 'tall',
-  render: (context) => {
-    const { reddit } = context;
-
-    // Tracks whether the WebView should be open. Starts true so it opens immediately.
-    // Reset to false via onUnmount so the platform can close it without a re-render
-    // immediately re-triggering mount().
+  render: (_context) => {
     const [webViewOpen, setWebViewOpen] = useState(false);
 
-    const webView = useWebView<JSONValue, JSONValue>({
+    const webView = useWebView({
       url: 'index.html',
-      onMessage: async (msg, hook) => {
-        const message = msg as unknown as WebToDevvitMessage;
-
-        if (message.type === 'NAVIGATE') {
-          context.ui.navigateTo(message.url);
-          return;
-        }
-
-        if (message.type === 'MODERATE') {
-          try {
-            const postFullId = `t3_${message.postId.replace('t3_', '')}`;
-            if (message.action === 'approve') {
-              await context.reddit.approve(postFullId);
-            } else {
-              await context.reddit.remove(postFullId, false);
-            }
-            hook.postMessage({
-              type: 'MODERATE_SUCCESS',
-              postId: message.postId,
-              action: message.action,
-            } as unknown as JSONValue);
-          } catch (err) {
-            console.error('[triage] MODERATE error:', err);
-            hook.postMessage({
-              type: 'MODERATE_ERROR',
-              postId: message.postId,
-              message: 'Action failed. Try again.',
-            } as unknown as JSONValue);
-          }
-          return;
-        }
-
-        if (message.type !== 'READY' && message.type !== 'REFRESH') return;
-
-        hook.postMessage({ type: 'LOADING' } as unknown as JSONValue);
-
-        try {
-          const subreddit = await reddit.getCurrentSubreddit();
-          const cached = await getCachedQueue(context, subreddit.name);
-
-          if (cached && cached.items.length > 0) {
-            hook.postMessage({
-              type: 'QUEUE_DATA',
-              items: cached.items,
-              cachedAt: cached.cachedAt,
-              capped: cached.capped,
-            } as unknown as JSONValue);
-          } else {
-            await refreshQueue(context);
-            const fresh = await getCachedQueue(context, subreddit.name);
-            hook.postMessage({
-              type: 'QUEUE_DATA',
-              items: fresh?.items ?? [],
-              cachedAt: fresh?.cachedAt ?? Date.now(),
-              capped: fresh?.capped,
-            } as unknown as JSONValue);
-          }
-        } catch (err) {
-          console.error('[triage] onMessage error:', err);
-          hook.postMessage({
-            type: 'ERROR',
-            message: 'Failed to load queue. Please try again.',
-          } as unknown as JSONValue);
-        }
-      },
-      // onUnmount fires before the invalidate-triggered re-render, so webViewOpen
-      // is already false when the next render runs — preventing an immediate remount.
+      onMessage: (_message) => {},
       onUnmount: () => setWebViewOpen(false),
     });
-
-    if (webViewOpen) {
+      if (webViewOpen) {
       webView.mount();
     }
 
-    // Fallback blocks UI — visible while the WebView loads, or after the user closes it.
     return Devvit.createElement(
-  'vstack',
-  { height: '100%', width: '100%', alignment: 'center middle', gap: 'medium' },
-  Devvit.createElement(
-    'button',
-    { onPress: () => setWebViewOpen(true) },
-    'Open Triage'
-  )
-);
+      'vstack',
+      { height: '100%', width: '100%', alignment: 'center middle' },
+      Devvit.createElement('button', { onPress: () => setWebViewOpen(true) }, 'Open Triage')
+    );
   },
 });
 
@@ -216,14 +136,9 @@ Devvit.addMenuItem({
     const { reddit, ui } = context;
     try {
       const subreddit = await reddit.getCurrentSubreddit();
-      const post = await reddit.submitPost({
+      const post = await (reddit as any).submitPost({
         subredditName: subreddit.name,
         title: 'Triage - Mod Queue Priority View',
-        preview: Devvit.createElement(
-          'vstack',
-          { height: '100%', width: '100%', alignment: 'center middle' },
-          Devvit.createElement('text', { size: 'large' }, 'Loading Triage...')
-        ),
       });
       ui.showToast('Triage opened!');
       ui.navigateTo(post);

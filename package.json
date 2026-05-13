@@ -5,16 +5,22 @@
   "type": "module",
   "scripts": {
     "dev": "devvit playtest r/triagetest",
-    "upload": "devvit upload",
-    "build": "tsc && npm run build:game",
-    "build:game": "cd game && npm run build",
+    "upload": "npm run build && devvit upload",
+    "build": "npm run build:server && npm run build:client",
+    "build:server": "vite build --config src/server/vite.config.ts",
+    "build:client": "cd game && npm run build",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@devvit/public-api": "0.12.22"
+    "@devvit/public-api": "0.12.22",
+    "@devvit/web": "^0.12.23",
+    "express": "^5.2.1"
   },
   "devDependencies": {
-    "typescript": "^5.3.3"
+    "@devvit/start": "^0.12.23",
+    "@types/express": "^5.0.6",
+    "typescript": "^5.3.3",
+    "vite": "^5.4.21"
   },
   "private": true,
   "license": "BSD-3-Clause"

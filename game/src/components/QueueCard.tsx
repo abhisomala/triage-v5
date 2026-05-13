@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'preact/hooks';
-import { ScoredQueueItem, sendToDevvit, onDevvitMessage } from '../utils/messages';
+import { useState } from 'preact/hooks';
+import { ScoredQueueItem, moderatePost, navigateToUrl } from '../utils/messages';
 import { useTheme } from '../utils/theme';
 
 interface QueueCardProps {
@@ -18,22 +18,22 @@ export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) 
   const [moderated, setModerated]   = useState<'approve' | 'remove' | null>(null);
   const [fadeOut, setFadeOut] = useState(false);
 
-  useEffect(() => {
-    return onDevvitMessage((msg) => {
-      if (msg.type === 'MODERATE_SUCCESS' && msg.postId === item.postId) {
-        setModerated(msg.action);
-        setModerating(null);
+  const handleModerate = async (action: 'approve' | 'remove') => {
+    setModerating(action);
+    try {
+      await moderatePost(item.postId, action, item.title);
+      setModerated(action);
+      setModerating(null);
+      setTimeout(() => {
+        setFadeOut(true);
         setTimeout(() => {
-          setFadeOut(true);
-          setTimeout(() => {
-            onModerated(item.postId);
-          }, 300);
-        }, 800);
-      } else if (msg.type === 'MODERATE_ERROR' && msg.postId === item.postId) {
-        setModerating(null);
-      }
-    });
-  }, [item.postId]);
+          onModerated(item.postId);
+        }, 300);
+      }, 800);
+    } catch {
+      setModerating(null);
+    }
+  };
 
   const minutesOld = Math.floor((Date.now() - item.createdAt) / 60000);
   const ageLabel =
@@ -144,7 +144,7 @@ export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) 
         }}
         onMouseEnter={() => setTitleHovered(true)}
         onMouseLeave={() => setTitleHovered(false)}
-        onClick={() => sendToDevvit({ type: 'NAVIGATE', url: item.permalink })}
+        onClick={() => navigateToUrl(item.permalink)}
       >
         {item.title}
       </p>
@@ -235,10 +235,7 @@ export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) 
                 }}
                 onMouseEnter={() => setApproveHovered(true)}
                 onMouseLeave={() => setApproveHovered(false)}
-                onClick={() => {
-                  setModerating('approve');
-                  sendToDevvit({ type: 'MODERATE', action: 'approve', postId: item.postId });
-                }}
+                onClick={() => handleModerate('approve')}
               >
                 {moderating === 'approve' ? 'Approving...' : 'Approve'}
               </button>
@@ -259,10 +256,7 @@ export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) 
                 }}
                 onMouseEnter={() => setRemoveHovered(true)}
                 onMouseLeave={() => setRemoveHovered(false)}
-                onClick={() => {
-                  setModerating('remove');
-                  sendToDevvit({ type: 'MODERATE', action: 'remove', postId: item.postId });
-                }}
+                onClick={() => handleModerate('remove')}
               >
                 {moderating === 'remove' ? 'Removing...' : 'Remove'}
               </button>
@@ -285,7 +279,7 @@ export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) 
             }}
             onMouseEnter={() => setOpenHovered(true)}
             onMouseLeave={() => setOpenHovered(false)}
-            onClick={() => sendToDevvit({ type: 'NAVIGATE', url: item.permalink })}
+            onClick={() => navigateToUrl(item.permalink)}
           >
             Open Post
           </button>

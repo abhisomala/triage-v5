@@ -8,7 +8,9 @@
       "Bash(xargs grep -l \"addCustomPostType\\\\|CustomPostType\")",
       "Bash(node *)",
       "Bash(npx devvit *)",
-      "Bash(Remove-Item *)"
+      "Bash(Remove-Item *)",
+      "Bash(npm install *)",
+      "Bash(xargs grep -l \"navigateTo\")"
     ]
   }
 }
