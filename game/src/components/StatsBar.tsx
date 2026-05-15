@@ -8,10 +8,23 @@ interface StatsBarProps {
   onRefresh: () => void;
   capped: boolean;
   secondsUntilRefresh: number;
+  onLoadTestData: () => void;
+  onClearTestData: () => void;
+  isBusy?: boolean;
 }
 
-export function StatsBar({ urgentCount, totalCount, cachedAt, onRefresh, capped, secondsUntilRefresh }: StatsBarProps) {
-  const { t } = useTheme();
+export function StatsBar({
+  urgentCount,
+  totalCount,
+  cachedAt,
+  onRefresh,
+  capped,
+  secondsUntilRefresh,
+  onLoadTestData,
+  onClearTestData,
+  isBusy,
+}: StatsBarProps) {
+  const { t, isDark, toggleTheme } = useTheme();
   const [refreshHovered, setRefreshHovered] = useState(false);
 
   const minutesAgo = Math.floor((Date.now() - cachedAt) / 60000);
@@ -27,9 +40,9 @@ export function StatsBar({ urgentCount, totalCount, cachedAt, onRefresh, capped,
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  padding: '12px 20px', backgroundColor: t.bgCard,
-                  borderBottom: `1px solid ${t.border}`, flexShrink: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' as const }}>
+                  gap: '12px', padding: '10px 14px', backgroundColor: t.bgCard,
+                  borderBottom: `1px solid ${t.border}`, flexShrink: 0, flexWrap: 'wrap' as const }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' as const, minWidth: 0 }}>
         <span style={{ fontFamily: "'Geist', sans-serif", fontWeight: 500, fontSize: '13px',
                       color: urgentCount > 0 ? t.urgentBadge : t.textMuted }}>
           {urgentLabel}
@@ -46,7 +59,7 @@ export function StatsBar({ urgentCount, totalCount, cachedAt, onRefresh, capped,
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, flexWrap: 'wrap' as const, justifyContent: 'flex-end' }}>
         <span style={{ fontFamily: "'Geist Mono', monospace", fontWeight: 500, fontSize: '11px',
                       letterSpacing: '0.16em', textTransform: 'uppercase' as const,
                       color: t.textMuted }}>
@@ -79,6 +92,56 @@ export function StatsBar({ urgentCount, totalCount, cachedAt, onRefresh, capped,
           onClick={onRefresh}
         >
           Refresh
+        </button>
+        <button
+          style={{
+            border: `1px solid ${t.border}`,
+            borderRadius: '6px',
+            padding: '4px 10px',
+            fontSize: '12px',
+            cursor: isBusy ? 'wait' : 'pointer',
+            fontFamily: "'Geist', sans-serif",
+            color: t.textPrimary,
+            backgroundColor: t.bgMain,
+            opacity: isBusy ? 0.6 : 1,
+          }}
+          disabled={isBusy}
+          onClick={onLoadTestData}
+        >
+          Load Demo
+        </button>
+        <button
+          style={{
+            border: `1px solid ${t.border}`,
+            borderRadius: '6px',
+            padding: '4px 10px',
+            fontSize: '12px',
+            cursor: isBusy ? 'wait' : 'pointer',
+            fontFamily: "'Geist', sans-serif",
+            color: t.textSecondary,
+            backgroundColor: 'transparent',
+            opacity: isBusy ? 0.6 : 1,
+          }}
+          disabled={isBusy}
+          onClick={onClearTestData}
+        >
+          Clear
+        </button>
+        <button
+          style={{
+            border: `1px solid ${t.border}`,
+            borderRadius: '6px',
+            padding: '4px 10px',
+            fontSize: '12px',
+            cursor: 'pointer',
+            fontFamily: "'Geist', sans-serif",
+            color: t.textPrimary,
+            backgroundColor: t.bgElevated,
+          }}
+          onClick={toggleTheme}
+          aria-label="Toggle light mode"
+        >
+          {isDark ? 'Light' : 'Dark'}
         </button>
       </div>
     </div>

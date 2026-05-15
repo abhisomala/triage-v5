@@ -1,5 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import { useTheme } from '../utils/theme';
+import logoUrl from '../assets/icon.png';
 
 interface EmptyStateProps {
   type: 'loading' | 'error' | 'empty';
@@ -112,13 +113,11 @@ export function EmptyState({ type, message, onRetry, onRefresh, allActioned }: E
       <div style={{ display: 'flex', flexDirection: 'column' as const, alignItems: 'center',
                     gap: '24px', maxWidth: '380px', width: '100%' }}>
 
-        {/* Logo mark */}
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="32" height="32"
-             style={{ color: t.accent, flexShrink: 0 }}>
-          <rect x="6"  y="14" width="52" height="10" rx="3" fill="currentColor"/>
-          <rect x="14" y="28" width="36" height="10" rx="3" fill="currentColor" opacity=".75"/>
-          <rect x="22" y="42" width="20" height="10" rx="3" fill="currentColor" opacity=".5"/>
-        </svg>
+        <img
+          src={logoUrl}
+          alt="Triage"
+          style={{ width: '40px', height: '40px', borderRadius: '10px', flexShrink: 0 }}
+        />
 
         {/* Heading + description */}
         <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '8px',

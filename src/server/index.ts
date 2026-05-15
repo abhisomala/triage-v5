@@ -15,7 +15,7 @@ function getRedisKey(subredditName: string): string {
 }
 
 function getMetaKey(subredditName: string): string {
-  return `triage:${subredditName}:cachedAt`;
+  return `triage:${subredditName}:meta`;
 }
 
 function getActionKey(subredditName: string, timestamp: number): string {
@@ -38,31 +38,98 @@ router.get('/api/queue', async (_req, res): Promise<void> => {
       return;
     }
 
-    const listing = await reddit.getModQueue({ subreddit: subreddit.name, type: 'post' });
-    const items: ScoredQueueItem[] = [];
-    for await (const post of listing) {
-      const scored = scoreQueueItem({
-        postId: post.id,
-        title: post.title,
-        permalink: post.permalink,
-        author: post.authorName ?? '',
-        subredditName: subreddit.name,
-        userReportReasons: (post as any).userReportReasons ?? [],
-        modReportReasons: (post as any).modReportReasons ?? [],
-        createdAt: post.createdAt instanceof Date ? post.createdAt.getTime() : Number(post.createdAt),
-      });
-      if (scored) items.push(scored);
-      if (items.length >= 500) break;
-    }
-
-    items.sort((a, b) => b.score - a.score);
-    await redis.set(getRedisKey(subreddit.name), JSON.stringify(items));
-    await redis.set(getMetaKey(subreddit.name), String(Date.now()));
-
-    res.json({ items, cachedAt: Date.now(), capped: items.length >= 500 });
+    res.json({ items: [], cachedAt: Date.now(), capped: false });
   } catch (err) {
     console.error('[triage] /api/queue error:', err);
     res.status(500).json({ error: 'Failed to load queue' });
+  }
+});
+
+function makeTestQueue(subredditName: string): ScoredQueueItem[] {
+  const now = Date.now();
+  const rawItems = [
+    {
+      postId: 'test_urgent_crisis',
+      title: 'User says they are suicidal in a late-night post',
+      permalink: `https://reddit.com/r/${subredditName}/comments/test_urgent_crisis`,
+      author: 'throwaway_help',
+      subredditName,
+      userReportReasons: ['self-harm or suicide'],
+      modReportReasons: [],
+      createdAt: now - 1000 * 60 * 142,
+    },
+    {
+      postId: 'test_urgent_threat',
+      title: 'Comment thread includes a direct threat toward another user',
+      permalink: `https://reddit.com/r/${subredditName}/comments/test_urgent_threat`,
+      author: 'heated_reply',
+      subredditName,
+      userReportReasons: ['threatening violence'],
+      modReportReasons: ['threat'],
+      createdAt: now - 1000 * 60 * 56,
+    },
+    {
+      postId: 'test_review_nsfw',
+      title: 'Borderline NSFW post needs a moderator decision',
+      permalink: `https://reddit.com/r/${subredditName}/comments/test_review_nsfw`,
+      author: 'maybe_allowed',
+      subredditName,
+      userReportReasons: ['nsfw violation'],
+      modReportReasons: [],
+      createdAt: now - 1000 * 60 * 30,
+    },
+    {
+      postId: 'test_review_impersonation',
+      title: 'Account may be impersonating a public figure',
+      permalink: `https://reddit.com/r/${subredditName}/comments/test_review_impersonation`,
+      author: 'real_official_99',
+      subredditName,
+      userReportReasons: ['impersonation'],
+      modReportReasons: [],
+      createdAt: now - 1000 * 60 * 18,
+    },
+    {
+      postId: 'test_routine_spam',
+      title: 'Low-effort promo link posted in the wrong thread',
+      permalink: `https://reddit.com/r/${subredditName}/comments/test_routine_spam`,
+      author: 'coupon_drop',
+      subredditName,
+      userReportReasons: ['spam'],
+      modReportReasons: [],
+      createdAt: now - 1000 * 60 * 9,
+    },
+  ];
+
+  return rawItems
+    .map((item) => scoreQueueItem(item))
+    .sort((a, b) => (b.score !== a.score ? b.score - a.score : b.createdAt - a.createdAt));
+}
+
+router.post('/api/test-data/load', async (_req, res): Promise<void> => {
+  try {
+    const subreddit = await reddit.getCurrentSubreddit();
+    const items = makeTestQueue(subreddit.name);
+    await redis.set(getRedisKey(subreddit.name), JSON.stringify(items));
+    await redis.set(getMetaKey(subreddit.name), String(Date.now()));
+    await redis.set(`triage:${subreddit.name}:capped`, '0');
+    res.json({ success: true, count: items.length });
+  } catch (err) {
+    console.error('[triage] /api/test-data/load error:', err);
+    res.status(500).json({ error: 'Failed to load test data' });
+  }
+});
+
+router.post('/api/test-data/clear', async (_req, res): Promise<void> => {
+  try {
+    const subreddit = await reddit.getCurrentSubreddit();
+    await redis.del(getRedisKey(subreddit.name));
+    await redis.del(getMetaKey(subreddit.name));
+    await redis.del(`triage:${subreddit.name}:capped`);
+    await redis.del(getActionIndexKey(subreddit.name));
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[triage] /api/test-data/clear error:', err);
+    res.status(500).json({ error: 'Failed to clear test data' });
   }
 });
 

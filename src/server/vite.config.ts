@@ -7,7 +7,6 @@ export default defineConfig({
     ssr: 'src/server/index.ts',
     outDir: 'dist/server',
     target: 'node22',
-    codeSplitting: false,
     rollupOptions: {
       external: [...builtinModules],
       output: {

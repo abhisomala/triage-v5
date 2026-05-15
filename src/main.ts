@@ -1,4 +1,4 @@
-import { Devvit, TriggerContext, useWebView, useState } from '@devvit/public-api';
+import { Devvit, TriggerContext } from '@devvit/public-api';
 import { refreshQueue, getCachedQueue, getRedisKey, getMetaKey, getSeenKey, sendWeeklyDigest } from './scheduler.js';
 
 Devvit.configure({
@@ -104,29 +104,6 @@ Devvit.addTrigger({
 });
 
 // ─── Custom Post Type ─────────────────────────────────────────────────────────
-Devvit.addCustomPostType({
-  name: 'Triage',
-  height: 'tall',
-  render: (_context) => {
-    const [webViewOpen, setWebViewOpen] = useState(false);
-
-    const webView = useWebView({
-      url: 'index.html',
-      onMessage: (_message) => {},
-      onUnmount: () => setWebViewOpen(false),
-    });
-      if (webViewOpen) {
-      webView.mount();
-    }
-
-    return Devvit.createElement(
-      'vstack',
-      { height: '100%', width: '100%', alignment: 'center middle' },
-      Devvit.createElement('button', { onPress: () => setWebViewOpen(true) }, 'Open Triage')
-    );
-  },
-});
-
 // ─── Mod Menu Item — Open Triage ─────────────────────────────────────────────
 Devvit.addMenuItem({
   label: 'Open Triage',
@@ -136,9 +113,10 @@ Devvit.addMenuItem({
     const { reddit, ui } = context;
     try {
       const subreddit = await reddit.getCurrentSubreddit();
-      const post = await (reddit as any).submitPost({
+      const post = await (reddit as any).submitCustomPost({
         subredditName: subreddit.name,
         title: 'Triage - Mod Queue Priority View',
+        entry: 'default',
       });
       ui.showToast('Triage opened!');
       ui.navigateTo(post);

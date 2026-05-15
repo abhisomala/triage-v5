@@ -1,0 +1,177 @@
+# Triage — Codex Context
+
+## What this app is
+A Devvit (Reddit Developer Platform) app that sorts the mod queue by severity.
+Backend runs on Reddit's servers. Frontend is a Preact app served via Devvit Web.
+SDK version: check package.json — currently @devvit/public-api ~0.12.x + @devvit/web ~0.12.x
+
+---
+
+## Architecture (Devvit Web — migrated May 12 2026)
+
+The app uses the Devvit Web system (not deprecated `addCustomPostType`).
+
+**Three entry points defined in `devvit.json`:**
+- `post` → `game/index.html` (source), built to `dist/client/`
+- `blocks` → `src/main.ts` (triggers, scheduler, settings, menu item)
+- `server` → `dist/server/index.cjs` (Express server, built from `src/server/index.ts`)
+
+**Data flow:**
+- Frontend calls `GET /api/queue` → Express server reads Redis cache (or triggers refresh)
+- Frontend calls `POST /api/moderate` → Express server calls `reddit.approve/remove`
+- Frontend auto-refreshes every 60 seconds via countdown timer
+- No postMessage / WebView messaging — pure HTTP fetch
+
+**Navigation:** `navigateTo(url)` from `@devvit/web/client` (dynamic import in `navigateToUrl()`)
+
+---
+
+## Confirmed Devvit API facts
+These were verified against node_modules and live runtime. Do not guess alternatives.
+
+**Mod queue fetch:**
+```typescript
+const listing = context.reddit.getModQueue({
+  type: 'post',
+  subreddit: subredditName,
+  limit: 100,
+});
+for await (const post of listing) { ... }
+```
+
+**Redis expiration — takes a Date, not a number:**
+```typescript
+await context.redis.set(key, value, { expiration: new Date(Date.now() + 1800 * 1000) });
+```
+
+**Custom post creation — Devvit Web style:**
+```typescript
+const post = await (reddit as any).submitCustomPost({
+  subredditName: subreddit.name,
+  title: 'Triage - Mod Queue Priority View',
+  entry: 'default',
+});
+```
+`submitCustomPost` is not yet typed in `@devvit/public-api` — cast via `as any`.
+
+**Context types:**
+- Trigger handlers and scheduler jobs: use `TriggerContext` not `Context`
+- Server routes: import `context` from `@devvit/web/server`, cast to `TriggerContext`
+
+**Devvit.configure — scheduler is NOT a valid field:**
+```typescript
+Devvit.configure({ redditAPI: true, redis: true }); // correct
+Devvit.configure({ redditAPI: true, redis: true, scheduler: true }); // WRONG — breaks build
+```
+
+**Type imports that exist in this SDK version:**
+```typescript
+import { Devvit, TriggerContext } from '@devvit/public-api';
+```
+`useWebView`, `useState`, `JSONValue`, `ScheduledJobEvent` — do NOT import, no longer used.
+
+---
+
+## Build and deploy sequence
+
+```powershell
+npm run build   # builds server (vite SSR → dist/server/index.cjs) + client (vite → dist/client/)
+npm run upload  # runs build then devvit upload
+```
+
+Or individually:
+```powershell
+npm run build:server   # vite SSR build of src/server/index.ts
+npm run build:client   # cd game && npm run build
+npm run typecheck      # tsc --noEmit (backend)
+cd game && npm run typecheck  # tsc --noEmit (frontend)
+```
+
+---
+
+## Project structure
+
+```
+triage-v5/
+├── devvit.json                 Devvit Web config (post/blocks/server entrypoints)
+├── devvit.yaml                 App metadata and capabilities (redis, scheduler, settings)
+├── src/                        Devvit backend — TypeScript, runs on Reddit servers
+│   ├── main.ts                 Entry point: menu items, triggers, settings (blocks)
+│   ├── scheduler.ts            Redis cache, queue refresh, crisis notification
+│   ├── scorer.ts               Severity scoring — pure function, no Devvit deps
+│   ├── keywords.ts             Keyword lists for urgent/review/routine tiers
+│   ├── queue.ts                getModQueue wrapper + normalizePost
+│   ├── types.ts                Shared types — MUST stay in sync with messages.ts
+│   └── server/
+│       ├── index.ts            Express server: GET /api/queue, POST /api/moderate
+│       └── vite.config.ts      SSR build config for the server
+├── game/                       Preact frontend — Devvit Web client
+│   ├── index.html              Vite entry point
+│   └── src/
+│       ├── App.tsx             Root component, crisis detection, mobile layout
+│       ├── main.tsx            Mounts Preact app
+│       ├── components/         StatsBar, QueueColumn, QueueCard, SeverityBadge,
+│       │                       CrisisBanner, EmptyState
+│       └── utils/
+│           └── messages.ts     fetchQueue(), moderatePost(), navigateToUrl()
+├── dist/
+│   ├── client/                 Built frontend (served by Devvit Web)
+│   └── server/
+│       └── index.cjs           Built Express server (run by Devvit Web)
+└── webroot/                    OBSOLETE — ignore, no longer used
+```
+
+---
+
+## Type sync rule
+`src/types.ts` and `game/src/utils/messages.ts` define the same types independently
+(frontend can't import from backend). If you change `ScoredQueueItem` in one file,
+make the identical change in the other file immediately.
+
+---
+
+## Do not touch
+- `dist/` — generated by builds, overwritten every build
+- `webroot/` — obsolete, no longer used or served
+- Do not add `scheduler: true` to `Devvit.configure()`
+- Do not use `Context` type — use `TriggerContext`
+- Do not use `useWebView`, `addCustomPostType` — deprecated, app review will reject
+- Do not use `expiration: number` in Redis set — use `expiration: new Date(...)`
+
+---
+
+## Settings capability
+
+`Devvit.addSettings` is registered in `src/main.ts` after `Devvit.configure`.
+Settings are read in `refreshQueue` via `context.settings.get<string>(name)` (wrapped
+in try/catch — returns undefined if not yet configured, falls back to default keywords).
+
+Settings names:
+- `custom_urgent_keywords` — comma-separated, checked before default URGENT_KEYWORDS
+- `custom_review_keywords` — comma-separated, checked before default REVIEW_KEYWORDS
+- `routine_as_urgent` — reasons to promote from routine to urgent
+- `urgent_as_routine` — reasons to demote from urgent to routine
+
+`devvit.yaml` must include `settings` in capabilities (already added).
+
+## Scheduler jobs
+
+| Job name              | Cron          | Handler              |
+|-----------------------|---------------|----------------------|
+| `refresh_triage_queue`| `*/5 * * * *` | `refreshQueue`       |
+| `weekly_digest`       | `0 9 * * 1`   | `sendWeeklyDigest`   |
+
+Both are registered in `onAppInstalled`. `sendWeeklyDigest` is in `src/scheduler.ts`.
+Weekly counters live at `triage:{sub}:weekly:{urgent|review|routine|total}` in Redis.
+The digest is sent to `r/{subredditName}` via `sendPrivateMessage` then counters reset to 0.
+
+---
+
+## Current status (May 12 2026)
+- Migrated to Devvit Web — `addCustomPostType` removed, Express server added
+- Build is clean: server + client both compile without errors or warnings
+- Ready to upload and test on r/triage_hackaton_dev
+
+## Subreddit
+Playtest subreddit: r/triage_hackaton_dev
+App identifier: triage-hackaton

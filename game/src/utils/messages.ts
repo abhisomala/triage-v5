@@ -30,6 +30,9 @@ export interface ActionRecord {
   title: string;
   action: 'approve' | 'remove';
   timestamp: number;
+  permalink?: string;
+  reason?: string;
+  author?: string;
 }
 
 export async function fetchQueue(): Promise<QueueResponse> {
@@ -65,4 +68,14 @@ export async function undoAction(postId: string, originalAction: 'approve' | 're
 
 export function navigateToUrl(url: string): void {
   navigateTo(url);
+}
+
+export async function loadTestData(): Promise<void> {
+  const res = await fetch('/api/test-data/load', { method: 'POST' });
+  if (!res.ok) throw new Error(`Load test data failed: ${res.status}`);
+}
+
+export async function clearTestData(): Promise<void> {
+  const res = await fetch('/api/test-data/clear', { method: 'POST' });
+  if (!res.ok) throw new Error(`Clear test data failed: ${res.status}`);
 }

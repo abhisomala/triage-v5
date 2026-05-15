@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ScoredQueueItem, fetchQueue } from './utils/messages';
+import { ScoredQueueItem, clearTestData, fetchQueue, loadTestData } from './utils/messages';
 import { ThemeContext, DARK, LIGHT, useTheme } from './utils/theme';
 import { StatsBar } from './components/StatsBar';
 import { QueueColumn } from './components/QueueColumn';
@@ -40,6 +40,9 @@ function AppInner() {
   const [capped, setCapped] = useState(false);
   const [secondsUntilRefresh, setSecondsUntilRefresh] = useState(60);
   const [urgentFlash, setUrgentFlash] = useState(false);
+  const [actionHistoryCollapsed, setActionHistoryCollapsed] = useState(true);
+  const [activeMobileTab, setActiveMobileTab] = useState<'priority' | 'queue' | 'history'>('priority');
+  const [demoBusy, setDemoBusy] = useState(false);
   const prevUrgentIds = useRef<Set<string>>(new Set());
   const loadRef = useRef<() => void>(() => {});
 
@@ -101,6 +104,31 @@ function AppInner() {
     loadRef.current();
   };
 
+  const handleLoadTestData = async () => {
+    setDemoBusy(true);
+    try {
+      await loadTestData();
+      setSecondsUntilRefresh(60);
+      await loadRef.current();
+      setActiveMobileTab('priority');
+    } finally {
+      setDemoBusy(false);
+    }
+  };
+
+  const handleClearTestData = async () => {
+    setDemoBusy(true);
+    try {
+      await clearTestData();
+      setItems([]);
+      setCachedAt(Date.now());
+      setCapped(false);
+      setSecondsUntilRefresh(60);
+    } finally {
+      setDemoBusy(false);
+    }
+  };
+
   const handleModerated = (postId: string) => {
     setItems((prev) => prev.filter((i) => i.postId !== postId));
   };
@@ -115,7 +143,6 @@ function AppInner() {
 
   if (state === 'loading') return <EmptyState type="loading" />;
   if (state === 'error') return <EmptyState type="error" message={errorMessage} onRetry={handleRefresh} />;
-  if (items.length === 0) return <EmptyState type="empty" onRefresh={handleRefresh} allActioned={wasEverPopulated} />;
 
   const sortToggle = (
     <button
@@ -136,6 +163,42 @@ function AppInner() {
     </button>
   );
 
+  const mobileTabs = (
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: '1fr 1fr 1fr',
+      gap: '1px',
+      backgroundColor: t.border,
+      borderBottom: `1px solid ${t.border}`,
+      flexShrink: 0,
+    }}>
+      {([
+        ['priority', `Priority ${urgentItems.length}`],
+        ['queue', `Queue ${otherItems.length}`],
+        ['history', 'History'],
+      ] as const).map(([tab, label]) => (
+        <button
+          key={tab}
+          onClick={() => setActiveMobileTab(tab)}
+          style={{
+            padding: '10px 6px',
+            border: 'none',
+            backgroundColor: activeMobileTab === tab ? t.bgElevated : t.bgCard,
+            color: activeMobileTab === tab ? t.textPrimary : t.textSecondary,
+            cursor: 'pointer',
+            fontFamily: "'Geist Mono', monospace",
+            fontSize: '11px',
+            fontWeight: 600,
+            textTransform: 'uppercase' as const,
+            letterSpacing: '0.05em',
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div style={{
       display: 'flex', flexDirection: 'column', height: '100vh',
@@ -150,32 +213,54 @@ function AppInner() {
         onRefresh={handleRefresh}
         capped={capped}
         secondsUntilRefresh={secondsUntilRefresh}
+        onLoadTestData={handleLoadTestData}
+        onClearTestData={handleClearTestData}
+        isBusy={demoBusy}
       />
       {crisisItems.length > 0 && <CrisisBanner count={crisisItems.length} />}
+      {isMobile && mobileTabs}
       <div style={{
         display: 'flex', flex: 1, overflow: 'hidden', gap: '1px',
         backgroundColor: t.border,
         flexDirection: isMobile ? 'column' : 'row',
         overflowY: isMobile ? 'auto' : 'hidden',
       }}>
-        <QueueColumn
-          label="Priority"
-          items={sortedUrgentItems}
-          emptyMessage="No urgent items right now."
-          isMobile={isMobile}
-          isPriority={true}
-          onModerated={handleModerated}
-          headerAction={sortToggle}
-          urgentFlash={urgentFlash}
-        />
-        <QueueColumn
-          label="Queue"
-          items={otherItems}
-          emptyMessage="No other items in queue."
-          isMobile={isMobile}
-          onModerated={handleModerated}
-        />
-        <ActionLog />
+        {items.length === 0 ? (
+          <div style={{ flex: 1, backgroundColor: t.bgMain, overflowY: 'auto' as const }}>
+            <EmptyState type="empty" onRefresh={handleRefresh} allActioned={wasEverPopulated} />
+          </div>
+        ) : (
+          <>
+            {(!isMobile || activeMobileTab === 'priority') && (
+              <QueueColumn
+                label="Priority"
+                items={sortedUrgentItems}
+                emptyMessage="No urgent items right now."
+                isMobile={isMobile}
+                isPriority={true}
+                onModerated={handleModerated}
+                headerAction={sortToggle}
+                urgentFlash={urgentFlash}
+              />
+            )}
+            {(!isMobile || activeMobileTab === 'queue') && (
+              <QueueColumn
+                label="Queue"
+                items={otherItems}
+                emptyMessage="No other items in queue."
+                isMobile={isMobile}
+                onModerated={handleModerated}
+              />
+            )}
+          </>
+        )}
+        {(!isMobile || activeMobileTab === 'history') && (
+          <ActionLog
+            isMobile={isMobile}
+            collapsed={actionHistoryCollapsed}
+            onToggleCollapsed={() => setActionHistoryCollapsed((v) => !v)}
+          />
+        )}
       </div>
     </div>
   );
