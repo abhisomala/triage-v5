@@ -6,9 +6,21 @@ interface QueueCardProps {
   item: ScoredQueueItem;
   onModerated: (postId: string) => void;
   entranceIndex?: number;
+  compact?: boolean;
+  selectionMode?: boolean;
+  selected?: boolean;
+  onToggleSelected?: (postId: string) => void;
 }
 
-export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) {
+export function QueueCard({
+  item,
+  onModerated,
+  entranceIndex,
+  compact,
+  selectionMode,
+  selected,
+  onToggleSelected,
+}: QueueCardProps) {
   const { t } = useTheme();
   const [approveHovered, setApproveHovered] = useState(false);
   const [removeHovered, setRemoveHovered]   = useState(false);
@@ -58,8 +70,9 @@ export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) 
     <div style={{
       backgroundColor: t.bgCard,
       borderRadius: '10px',
-      borderLeft: `4px solid ${cardLeftBorder}`,
-      padding: '14px 16px',
+      border: selected ? `1px solid ${t.accent}` : '1px solid transparent',
+      borderLeft: `4px solid ${selected ? t.accent : cardLeftBorder}`,
+      padding: compact ? '14px' : '14px 16px',
       display: 'flex',
       flexDirection: 'column' as const,
       gap: '8px',
@@ -94,6 +107,28 @@ export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) 
       {/* Row 1 — badge + report count + age */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
+          {selectionMode && (
+            <button
+              onClick={() => onToggleSelected?.(item.postId)}
+              aria-label={selected ? 'Deselect post' : 'Select post'}
+              style={{
+                width: '26px',
+                height: '26px',
+                borderRadius: '6px',
+                border: `1px solid ${selected ? t.accent : t.border}`,
+                backgroundColor: selected ? t.accent : 'transparent',
+                color: selected ? '#ffffff' : t.textSecondary,
+                cursor: 'pointer',
+                fontSize: '15px',
+                fontWeight: 800,
+                lineHeight: 1,
+                marginRight: '8px',
+                flexShrink: 0,
+              }}
+            >
+              {selected ? '✓' : ''}
+            </button>
+          )}
           <span style={{
             borderRadius: '20px',
             padding: '2px 10px',
@@ -144,7 +179,7 @@ export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) 
         }}
         onMouseEnter={() => setTitleHovered(true)}
         onMouseLeave={() => setTitleHovered(false)}
-        onClick={() => navigateToUrl(item.permalink)}
+        onClick={() => selectionMode ? onToggleSelected?.(item.postId) : navigateToUrl(item.permalink)}
       >
         {item.title}
       </p>
@@ -165,9 +200,15 @@ export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) 
       </p>
 
       {/* Row 4 — footer */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div style={{
+        display: 'flex',
+        alignItems: compact ? 'stretch' : 'center',
+        justifyContent: 'space-between',
+        gap: '10px',
+        flexDirection: compact ? 'column' as const : 'row' as const,
+      }}>
         {/* Author + seen indicator */}
-        <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '2px', minWidth: 0 }}>
+        <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '2px', minWidth: 0, flex: '1 1 auto' }}>
           <span style={{ fontFamily: "'Geist', sans-serif", fontSize: '12px', color: t.textSecondary }}>
             u/{item.author}
           </span>
@@ -206,7 +247,15 @@ export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) 
         </div>
 
         {/* Action buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+        <div style={{
+          display: 'grid',
+          alignItems: 'center',
+          gap: '8px',
+          gridTemplateColumns: compact ? '1fr 1fr 1fr' : 'auto auto auto',
+          flex: compact ? '1 1 auto' : '0 0 auto',
+          width: compact ? '100%' : undefined,
+          minWidth: 0,
+        }}>
           {moderated ? (
             <span style={{
               fontFamily: "'Geist', sans-serif",
@@ -219,19 +268,20 @@ export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) 
           ) : (
             <>
               <button
-                disabled={!!moderating}
+                disabled={!!moderating || selectionMode}
                 style={{
                   fontFamily: "'Geist', sans-serif",
                   fontWeight: 600,
                   fontSize: '12px',
                   borderRadius: '6px',
                   border: 'none',
-                  cursor: moderating ? 'default' : 'pointer',
-                  padding: '6px 14px',
+                  cursor: moderating || selectionMode ? 'default' : 'pointer',
+                  padding: compact ? '8px 6px' : '6px 14px',
                   color: '#ffffff',
-                  backgroundColor: approveHovered && !moderating ? '#2ea043' : '#1a7f37',
-                  opacity: moderating ? 0.6 : 1,
+                  backgroundColor: approveHovered && !moderating && !selectionMode ? '#2ea043' : '#1a7f37',
+                  opacity: moderating || selectionMode ? 0.6 : 1,
                   transition: 'background-color 0.1s',
+                  minWidth: 0,
                 }}
                 onMouseEnter={() => setApproveHovered(true)}
                 onMouseLeave={() => setApproveHovered(false)}
@@ -240,19 +290,20 @@ export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) 
                 {moderating === 'approve' ? 'Approving...' : 'Approve'}
               </button>
               <button
-                disabled={!!moderating}
+                disabled={!!moderating || selectionMode}
                 style={{
                   fontFamily: "'Geist', sans-serif",
                   fontWeight: 600,
                   fontSize: '12px',
                   borderRadius: '6px',
                   border: 'none',
-                  cursor: moderating ? 'default' : 'pointer',
-                  padding: '6px 14px',
+                  cursor: moderating || selectionMode ? 'default' : 'pointer',
+                  padding: compact ? '8px 6px' : '6px 14px',
                   color: '#ffffff',
-                  backgroundColor: removeHovered && !moderating ? '#dc2626' : '#b91c1c',
-                  opacity: moderating ? 0.6 : 1,
+                  backgroundColor: removeHovered && !moderating && !selectionMode ? '#dc2626' : '#b91c1c',
+                  opacity: moderating || selectionMode ? 0.6 : 1,
                   transition: 'background-color 0.1s',
+                  minWidth: 0,
                 }}
                 onMouseEnter={() => setRemoveHovered(true)}
                 onMouseLeave={() => setRemoveHovered(false)}
@@ -271,11 +322,13 @@ export function QueueCard({ item, onModerated, entranceIndex }: QueueCardProps) 
               borderRadius: '6px',
               border: `1px solid ${t.border}`,
               cursor: moderating ? 'default' : 'pointer',
-              padding: '5px 10px',
+              padding: compact ? '7px 6px' : '5px 10px',
               color: t.textSecondary,
               backgroundColor: openHovered && !moderating ? t.bgCardHover : 'transparent',
               opacity: moderating ? 0.6 : 1,
               transition: 'background-color 0.1s',
+              minWidth: 0,
+              whiteSpace: 'nowrap' as const,
             }}
             onMouseEnter={() => setOpenHovered(true)}
             onMouseLeave={() => setOpenHovered(false)}

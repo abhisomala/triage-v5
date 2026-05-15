@@ -9,13 +9,30 @@ interface QueueColumnProps {
   items: ScoredQueueItem[];
   emptyMessage: string;
   isMobile?: boolean;
+  compact?: boolean;
   isPriority?: boolean;
   onModerated: (postId: string) => void;
   headerAction?: ComponentChild;
   urgentFlash?: boolean;
+  selectionMode?: boolean;
+  selectedIds?: Set<string>;
+  onToggleSelected?: (postId: string) => void;
 }
 
-export function QueueColumn({ label, items, emptyMessage, isMobile, isPriority, onModerated, headerAction, urgentFlash }: QueueColumnProps) {
+export function QueueColumn({
+  label,
+  items,
+  emptyMessage,
+  isMobile,
+  compact,
+  isPriority,
+  onModerated,
+  headerAction,
+  urgentFlash,
+  selectionMode,
+  selectedIds,
+  onToggleSelected,
+}: QueueColumnProps) {
   const { t } = useTheme();
 
   useEffect(() => {
@@ -52,7 +69,8 @@ export function QueueColumn({ label, items, emptyMessage, isMobile, isPriority, 
     }}>
       {/* Column header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    padding: '12px 16px', borderBottom: headerBorder, flexShrink: 0 }}>
+                    padding: compact ? '12px' : '12px 16px', borderBottom: headerBorder, flexShrink: 0,
+                    gap: '10px', flexWrap: 'wrap' as const }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span style={{
             fontFamily: "'Geist', sans-serif",
@@ -96,7 +114,16 @@ export function QueueColumn({ label, items, emptyMessage, isMobile, isPriority, 
           </p>
         ) : (
           items.map((item, index) => (
-            <QueueCard key={item.postId} item={item} entranceIndex={index} onModerated={onModerated} />
+            <QueueCard
+              key={item.postId}
+              item={item}
+              entranceIndex={index}
+              onModerated={onModerated}
+              compact={compact}
+              selectionMode={selectionMode}
+              selected={selectedIds?.has(item.postId) ?? false}
+              onToggleSelected={onToggleSelected}
+            />
           ))
         )}
       </div>

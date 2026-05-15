@@ -10,7 +10,9 @@ interface StatsBarProps {
   secondsUntilRefresh: number;
   onLoadTestData: () => void;
   onClearTestData: () => void;
+  onSendTestDigest: () => void;
   isBusy?: boolean;
+  compact?: boolean;
 }
 
 export function StatsBar({
@@ -22,9 +24,11 @@ export function StatsBar({
   secondsUntilRefresh,
   onLoadTestData,
   onClearTestData,
+  onSendTestDigest,
   isBusy,
+  compact,
 }: StatsBarProps) {
-  const { t, isDark, toggleTheme } = useTheme();
+  const { t } = useTheme();
   const [refreshHovered, setRefreshHovered] = useState(false);
 
   const minutesAgo = Math.floor((Date.now() - cachedAt) / 60000);
@@ -38,54 +42,98 @@ export function StatsBar({
     : urgentCount === 1 ? '1 item needs attention'
     : `${urgentCount} items need attention`;
 
+  const buttonBase = {
+    border: `1px solid ${t.border}`,
+    borderRadius: '6px',
+    padding: compact ? '7px 8px' : '6px 10px',
+    fontSize: '12px',
+    fontFamily: "'Geist', sans-serif",
+    minWidth: 0,
+    whiteSpace: 'nowrap' as const,
+    color: t.textPrimary,
+    backgroundColor: t.bgElevated,
+  };
+
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  gap: '12px', padding: '10px 14px', backgroundColor: t.bgCard,
-                  borderBottom: `1px solid ${t.border}`, flexShrink: 0, flexWrap: 'wrap' as const }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' as const, minWidth: 0 }}>
-        <span style={{ fontFamily: "'Geist', sans-serif", fontWeight: 500, fontSize: '13px',
-                      color: urgentCount > 0 ? t.urgentBadge : t.textMuted }}>
+    <div style={{
+      display: 'flex',
+      alignItems: compact ? 'stretch' : 'center',
+      justifyContent: 'space-between',
+      gap: compact ? '8px' : '12px',
+      padding: compact ? '10px' : '10px 14px',
+      backgroundColor: t.bgCard,
+      borderBottom: `1px solid ${t.border}`,
+      flexShrink: 0,
+      flexWrap: 'wrap' as const,
+    }}>
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: compact ? '7px' : '10px',
+        flexWrap: 'wrap' as const,
+        minWidth: compact ? '100%' : 0,
+      }}>
+        <span style={{
+          fontFamily: "'Geist', sans-serif",
+          fontWeight: 600,
+          fontSize: '13px',
+          color: urgentCount > 0 ? t.urgentBadge : t.textMuted,
+        }}>
           {urgentLabel}
         </span>
-        <span style={{ color: t.border, fontSize: '14px' }}>·</span>
-        <span style={{ fontFamily: "'Geist', sans-serif", fontWeight: 500, fontSize: '13px',
-                      color: t.textSecondary }}>
+        <span style={{ color: t.border, fontSize: '14px' }}>|</span>
+        <span style={{
+          fontFamily: "'Geist', sans-serif",
+          fontWeight: 500,
+          fontSize: '13px',
+          color: t.textSecondary,
+        }}>
           {totalCount} total
         </span>
         {capped && (
           <span style={{ color: t.reviewBadge, fontSize: '11px', fontFamily: "'Geist Mono', monospace" }}>
-            · 500+ items, showing top 500
+            500+ items, showing top 500
           </span>
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, flexWrap: 'wrap' as const, justifyContent: 'flex-end' }}>
-        <span style={{ fontFamily: "'Geist Mono', monospace", fontWeight: 500, fontSize: '11px',
-                      letterSpacing: '0.16em', textTransform: 'uppercase' as const,
-                      color: t.textMuted }}>
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: compact ? 'repeat(2, minmax(0, 1fr))' : 'auto auto repeat(4, minmax(92px, auto))',
+        alignItems: 'center',
+        gap: '8px',
+        flex: compact ? '1 1 100%' : '0 1 auto',
+        minWidth: compact ? '100%' : 'min(100%, 460px)',
+      }}>
+        <span style={{
+          fontFamily: "'Geist Mono', monospace",
+          fontWeight: 500,
+          fontSize: '11px',
+          letterSpacing: '0.08em',
+          textTransform: 'uppercase' as const,
+          color: t.textMuted,
+          whiteSpace: 'nowrap' as const,
+          gridColumn: compact ? 'span 1' : undefined,
+        }}>
           {timeLabel}
         </span>
-        {secondsUntilRefresh !== undefined && (
-          <span style={{
-            fontFamily: "'Geist Mono', monospace",
-            fontSize: '11px',
-            color: t.textMuted,
-            letterSpacing: '0.08em',
-          }}>
-            {secondsUntilRefresh}s
-          </span>
-        )}
+        <span style={{
+          fontFamily: "'Geist Mono', monospace",
+          fontSize: '11px',
+          color: t.textMuted,
+          letterSpacing: '0.08em',
+          textAlign: compact ? 'right' as const : 'left' as const,
+          whiteSpace: 'nowrap' as const,
+          gridColumn: compact ? 'span 1' : undefined,
+        }}>
+          {secondsUntilRefresh}s refresh
+        </span>
         <button
           style={{
-            border: `1px solid ${t.border}`,
-            borderRadius: '6px',
-            padding: '4px 10px',
-            fontSize: '12px',
+            ...buttonBase,
             cursor: 'pointer',
-            fontFamily: "'Geist', sans-serif",
             transition: 'background-color 0.1s',
-            color: t.textPrimary,
-            backgroundColor: refreshHovered ? t.bgElevated : t.bgCard,
+            backgroundColor: refreshHovered ? t.bgCardHover : t.bgElevated,
           }}
           onMouseEnter={() => setRefreshHovered(true)}
           onMouseLeave={() => setRefreshHovered(false)}
@@ -95,31 +143,19 @@ export function StatsBar({
         </button>
         <button
           style={{
-            border: `1px solid ${t.border}`,
-            borderRadius: '6px',
-            padding: '4px 10px',
-            fontSize: '12px',
+            ...buttonBase,
             cursor: isBusy ? 'wait' : 'pointer',
-            fontFamily: "'Geist', sans-serif",
-            color: t.textPrimary,
-            backgroundColor: t.bgMain,
             opacity: isBusy ? 0.6 : 1,
           }}
           disabled={isBusy}
           onClick={onLoadTestData}
         >
-          Load Demo
+          Demo Data
         </button>
         <button
           style={{
-            border: `1px solid ${t.border}`,
-            borderRadius: '6px',
-            padding: '4px 10px',
-            fontSize: '12px',
+            ...buttonBase,
             cursor: isBusy ? 'wait' : 'pointer',
-            fontFamily: "'Geist', sans-serif",
-            color: t.textSecondary,
-            backgroundColor: 'transparent',
             opacity: isBusy ? 0.6 : 1,
           }}
           disabled={isBusy}
@@ -129,19 +165,14 @@ export function StatsBar({
         </button>
         <button
           style={{
-            border: `1px solid ${t.border}`,
-            borderRadius: '6px',
-            padding: '4px 10px',
-            fontSize: '12px',
-            cursor: 'pointer',
-            fontFamily: "'Geist', sans-serif",
-            color: t.textPrimary,
-            backgroundColor: t.bgElevated,
+            ...buttonBase,
+            cursor: isBusy ? 'wait' : 'pointer',
+            opacity: isBusy ? 0.6 : 1,
           }}
-          onClick={toggleTheme}
-          aria-label="Toggle light mode"
+          disabled={isBusy}
+          onClick={onSendTestDigest}
         >
-          {isDark ? 'Light' : 'Dark'}
+          Test Digest
         </button>
       </div>
     </div>

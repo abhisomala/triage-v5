@@ -41,6 +41,12 @@ export async function fetchQueue(): Promise<QueueResponse> {
   return res.json() as Promise<QueueResponse>;
 }
 
+export async function refreshQueue(): Promise<QueueResponse> {
+  const res = await fetch('/api/queue/refresh', { method: 'POST' });
+  if (!res.ok) throw new Error(`Queue refresh failed: ${res.status}`);
+  return res.json() as Promise<QueueResponse>;
+}
+
 export async function moderatePost(postId: string, action: 'approve' | 'remove', title?: string): Promise<void> {
   const res = await fetch('/api/moderate', {
     method: 'POST',
@@ -48,6 +54,15 @@ export async function moderatePost(postId: string, action: 'approve' | 'remove',
     body: JSON.stringify({ postId, action, title }),
   });
   if (!res.ok) throw new Error(`Moderate failed: ${res.status}`);
+}
+
+export async function bulkModeratePosts(postIds: string[], action: 'approve' | 'remove'): Promise<void> {
+  const res = await fetch('/api/moderate/bulk', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ postIds, action }),
+  });
+  if (!res.ok) throw new Error(`Bulk moderate failed: ${res.status}`);
 }
 
 export async function fetchActions(): Promise<ActionRecord[]> {
@@ -78,4 +93,9 @@ export async function loadTestData(): Promise<void> {
 export async function clearTestData(): Promise<void> {
   const res = await fetch('/api/test-data/clear', { method: 'POST' });
   if (!res.ok) throw new Error(`Clear test data failed: ${res.status}`);
+}
+
+export async function sendTestDigest(): Promise<void> {
+  const res = await fetch('/api/test-digest', { method: 'POST' });
+  if (!res.ok) throw new Error(`Test digest failed: ${res.status}`);
 }

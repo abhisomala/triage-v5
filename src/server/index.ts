@@ -3,7 +3,8 @@ import { createServer, getServerPort } from '@devvit/web/server';
 import { reddit } from '@devvit/reddit';
 import { redis } from '@devvit/redis';
 import type { ScoredQueueItem } from '../types.js';
-import { scoreQueueItem } from '../scorer.js';
+import { scoreQueueItem, sortScoredItems } from '../scorer.js';
+import { buildWeeklyDigestText, type WeeklyDigestStats } from '../scheduler.js';
 
 const app = express();
 app.use(express.json());
@@ -26,22 +27,100 @@ function getActionIndexKey(subredditName: string): string {
   return `triage:${subredditName}:actionindex`;
 }
 
+function getWeeklyBaseKey(subredditName: string): string {
+  return `triage:${subredditName}:weekly`;
+}
+
+function normalizeServerPost(post: any, subredditName: string) {
+  if (!post || !post.id) return null;
+
+  const userReportReasons = Array.isArray(post.userReportReasons)
+    ? post.userReportReasons.map(String).filter(Boolean)
+    : Array.isArray(post.user_reports)
+    ? post.user_reports.map((r: any) => String(Array.isArray(r) ? r[0] : r)).filter(Boolean)
+    : [];
+
+  const modReportReasons = Array.isArray(post.modReportReasons)
+    ? post.modReportReasons.map(String).filter(Boolean)
+    : Array.isArray(post.mod_reports)
+    ? post.mod_reports.map((r: any) => String(Array.isArray(r) ? r[0] : r)).filter(Boolean)
+    : [];
+
+  if (userReportReasons.length === 0 && modReportReasons.length === 0) return null;
+
+  const createdAt =
+    post.createdAt instanceof Date
+      ? post.createdAt.getTime()
+      : typeof post.createdAt === 'number'
+      ? post.createdAt * 1000
+      : Date.now();
+
+  return {
+    postId: String(post.id),
+    title: String(post.title ?? 'Untitled'),
+    permalink: post.permalink
+      ? `https://reddit.com${post.permalink}`
+      : post.url ?? `https://reddit.com/r/${subredditName}`,
+    author: String(post.authorName ?? post.author ?? 'unknown'),
+    subredditName,
+    userReportReasons,
+    modReportReasons,
+    createdAt,
+  };
+}
+
+async function refreshQueueFromServer(): Promise<{ items: ScoredQueueItem[]; capped: boolean }> {
+  const subreddit = await reddit.getCurrentSubreddit();
+  const subredditName = subreddit.name;
+  const listing = (reddit as any).getModQueue({
+    type: 'post',
+    subreddit: subredditName,
+    limit: 500,
+  });
+
+  const rawItems = [];
+  for await (const post of listing) {
+    const normalized = normalizeServerPost(post, subredditName);
+    if (normalized) rawItems.push(normalized);
+    if (rawItems.length >= 500) break;
+  }
+
+  const items = sortScoredItems(rawItems.map((item) => scoreQueueItem(item)));
+  await redis.set(getRedisKey(subredditName), JSON.stringify(items));
+  await redis.set(getMetaKey(subredditName), String(Date.now()));
+  await redis.set(`triage:${subredditName}:capped`, rawItems.length >= 500 ? '1' : '0');
+
+  return { items, capped: rawItems.length >= 500 };
+}
+
 router.get('/api/queue', async (_req, res): Promise<void> => {
   try {
     const subreddit = await reddit.getCurrentSubreddit();
     const cached = await redis.get(getRedisKey(subreddit.name));
     const meta = await redis.get(getMetaKey(subreddit.name));
+    const capped = await redis.get(`triage:${subreddit.name}:capped`);
 
     if (cached) {
       const items = JSON.parse(cached) as ScoredQueueItem[];
-      res.json({ items, cachedAt: meta ? parseInt(meta) : Date.now(), capped: false });
+      res.json({ items, cachedAt: meta ? parseInt(meta) : Date.now(), capped: capped === '1' });
       return;
     }
 
-    res.json({ items: [], cachedAt: Date.now(), capped: false });
+    const fresh = await refreshQueueFromServer();
+    res.json({ items: fresh.items, cachedAt: Date.now(), capped: fresh.capped });
   } catch (err) {
     console.error('[triage] /api/queue error:', err);
     res.status(500).json({ error: 'Failed to load queue' });
+  }
+});
+
+router.post('/api/queue/refresh', async (_req, res): Promise<void> => {
+  try {
+    const fresh = await refreshQueueFromServer();
+    res.json({ items: fresh.items, cachedAt: Date.now(), capped: fresh.capped });
+  } catch (err) {
+    console.error('[triage] /api/queue/refresh error:', err);
+    res.status(500).json({ error: 'Failed to refresh queue' });
   }
 });
 
@@ -164,6 +243,107 @@ router.post('/api/moderate', async (req, res): Promise<void> => {
   } catch (err) {
     console.error('[triage] /api/moderate error:', err);
     res.status(500).json({ error: 'Moderation action failed' });
+  }
+});
+
+router.post('/api/moderate/bulk', async (req, res): Promise<void> => {
+  try {
+    const subreddit = await reddit.getCurrentSubreddit();
+    const { postIds, action } = req.body as { postIds: string[]; action: 'approve' | 'remove' };
+    const ids = Array.isArray(postIds) ? postIds.filter(Boolean) : [];
+
+    if (ids.length === 0) {
+      res.status(400).json({ error: 'No posts selected' });
+      return;
+    }
+
+    const timestampBase = Date.now();
+    const indexKey = getActionIndexKey(subreddit.name);
+    const existing = await redis.get(indexKey);
+    const timestamps: number[] = existing ? JSON.parse(existing) : [];
+
+    for (let index = 0; index < ids.length; index += 1) {
+      const postId = ids[index];
+      const postFullId = `t3_${postId.replace('t3_', '')}`;
+      if (action === 'approve') {
+        await reddit.approve(postFullId as `t3_${string}`);
+      } else {
+        await reddit.remove(postFullId as `t3_${string}`, false);
+      }
+
+      const timestamp = timestampBase + index;
+      const record = JSON.stringify({ postId, title: '', action, timestamp });
+      await redis.set(getActionKey(subreddit.name, timestamp), record, {
+        expiration: new Date(timestamp + 7200 * 1000),
+      });
+      timestamps.unshift(timestamp);
+    }
+
+    if (timestamps.length > 20) timestamps.splice(20);
+    await redis.set(indexKey, JSON.stringify(timestamps));
+
+    const cached = await redis.get(getRedisKey(subreddit.name));
+    if (cached) {
+      const selected = new Set(ids);
+      const items = (JSON.parse(cached) as ScoredQueueItem[]).filter((item) => !selected.has(item.postId));
+      await redis.set(getRedisKey(subreddit.name), JSON.stringify(items));
+      await redis.set(getMetaKey(subreddit.name), String(Date.now()));
+    }
+
+    res.json({ success: true, count: ids.length, action });
+  } catch (err) {
+    console.error('[triage] /api/moderate/bulk error:', err);
+    res.status(500).json({ error: 'Bulk moderation failed' });
+  }
+});
+
+router.post('/api/test-digest', async (_req, res): Promise<void> => {
+  try {
+    const subreddit = await reddit.getCurrentSubreddit();
+    const weeklyBase = getWeeklyBaseKey(subreddit.name);
+    const [urgent, review, routine, total, crisis] = await Promise.all([
+      redis.get(`${weeklyBase}:urgent`),
+      redis.get(`${weeklyBase}:review`),
+      redis.get(`${weeklyBase}:routine`),
+      redis.get(`${weeklyBase}:total`),
+      redis.get(`${weeklyBase}:crisis`),
+    ]);
+
+    let stats: WeeklyDigestStats = {
+      urgent: parseInt(urgent ?? '0', 10),
+      review: parseInt(review ?? '0', 10),
+      routine: parseInt(routine ?? '0', 10),
+      total: parseInt(total ?? '0', 10),
+      crisis: parseInt(crisis ?? '0', 10),
+    };
+
+    if (stats.total === 0) {
+      const cached = await redis.get(getRedisKey(subreddit.name));
+      const items = cached ? JSON.parse(cached) as ScoredQueueItem[] : [];
+      stats = {
+        urgent: items.filter((item) => item.tier === 'urgent').length,
+        review: items.filter((item) => item.tier === 'review').length,
+        routine: items.filter((item) => item.tier === 'routine').length,
+        total: items.length,
+        crisis: items.filter((item) =>
+          [...item.userReportReasons, ...item.modReportReasons, item.topReason]
+            .join(' ')
+            .toLowerCase()
+            .match(/suicide|suicidal|self-harm|self harm|selfharm/)
+        ).length,
+      };
+    }
+
+    await reddit.sendPrivateMessage({
+      to: `r/${subreddit.name}`,
+      subject: `[Triage] Test weekly digest`,
+      text: buildWeeklyDigestText(subreddit.name, stats),
+    });
+
+    res.json({ success: true, stats });
+  } catch (err) {
+    console.error('[triage] /api/test-digest error:', err);
+    res.status(500).json({ error: 'Failed to send test digest' });
   }
 });
 
