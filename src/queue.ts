@@ -71,7 +71,7 @@ export async function fetchModQueue(context: TriggerContext): Promise<RawQueueIt
  * Handles field name variations defensively.
  * Returns null for items missing required fields (deleted posts, etc).
  */
-function normalizePost(post: any, subredditName: string): RawQueueItem | null {
+export function normalizePost(post: any, subredditName: string): RawQueueItem | null {
   if (!post || !post.id) return null;
 
   // Handle both camelCase (Devvit SDK) and snake_case (raw Reddit API) field names.

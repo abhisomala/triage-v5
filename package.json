@@ -9,7 +9,9 @@
     "build": "npm run build:server && npm run build:client",
     "build:server": "vite build --config src/server/vite.config.ts",
     "build:client": "cd game && npm run build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@devvit/public-api": "0.12.23",
@@ -20,7 +22,8 @@
     "@devvit/start": "0.12.23",
     "@types/express": "^5.0.6",
     "typescript": "5.8.3",
-    "vite": "^8.0.13"
+    "vite": "^8.0.13",
+    "vitest": "^4.1.6"
   },
   "private": true,
   "license": "BSD-3-Clause"

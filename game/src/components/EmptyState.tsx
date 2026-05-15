@@ -7,10 +7,11 @@ interface EmptyStateProps {
   message?: string;
   onRetry?: () => void;
   onRefresh?: () => void;
+  onLoadDemoData?: () => void;
   allActioned?: boolean;
 }
 
-export function EmptyState({ type, message, onRetry, onRefresh, allActioned }: EmptyStateProps) {
+export function EmptyState({ type, message, onRetry, onRefresh, onLoadDemoData, allActioned }: EmptyStateProps) {
   const { t } = useTheme();
 
   useEffect(() => {
@@ -191,8 +192,18 @@ export function EmptyState({ type, message, onRetry, onRefresh, allActioned }: E
           </div>
         </div>
 
-        {/* Refresh button */}
-        {onRefresh && <button style={btn} onClick={onRefresh}>Refresh</button>}
+        {/* Action buttons */}
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' as const, justifyContent: 'center' }}>
+          {onLoadDemoData && (
+            <button
+              style={{ ...btn, backgroundColor: t.accent }}
+              onClick={onLoadDemoData}
+            >
+              Load Demo Data
+            </button>
+          )}
+          {onRefresh && <button style={btn} onClick={onRefresh}>Refresh</button>}
+        </div>
       </div>
     </div>
   );
