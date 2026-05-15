@@ -5,6 +5,7 @@ import { redis } from '@devvit/redis';
 import { settings } from '@devvit/settings';
 import type { ScoredQueueItem } from '../types.js';
 import { scoreQueueItem, sortScoredItems } from '../scorer.js';
+import { REVIEW_KEYWORDS, ROUTINE_KEYWORDS, URGENT_KEYWORDS } from '../keywords.js';
 import { applyGeminiShadowScoring, getGeminiApiKey } from '../aiScorer.js';
 import { buildWeeklyDigestText, type WeeklyDigestStats } from '../scheduler.js';
 
@@ -71,6 +72,53 @@ function normalizeServerPost(post: any, subredditName: string) {
   };
 }
 
+function inferAttentionReasons(post: any): string[] {
+  const text = [
+    String(post.title ?? ''),
+    String(post.body ?? ''),
+    String(post.selftext ?? ''),
+  ].join(' ').toLowerCase();
+  const reasons: string[] = [];
+
+  if (post.nsfw === true || post.over_18 === true) reasons.push('nsfw');
+
+  for (const keyword of [...URGENT_KEYWORDS, ...REVIEW_KEYWORDS, ...ROUTINE_KEYWORDS]) {
+    if (text.includes(keyword) && !reasons.includes(keyword)) {
+      reasons.push(keyword);
+    }
+  }
+
+  return reasons;
+}
+
+function normalizeScannedPost(post: any, subredditName: string) {
+  if (!post || !post.id) return null;
+  if (post.removed === true || post.spam === true) return null;
+
+  const userReportReasons = inferAttentionReasons(post);
+  if (userReportReasons.length === 0) return null;
+
+  const createdAt =
+    post.createdAt instanceof Date
+      ? post.createdAt.getTime()
+      : typeof post.createdAt === 'number'
+      ? post.createdAt * 1000
+      : Date.now();
+
+  return {
+    postId: String(post.id),
+    title: String(post.title ?? 'Untitled'),
+    permalink: post.permalink
+      ? `https://reddit.com${post.permalink}`
+      : post.url ?? `https://reddit.com/r/${subredditName}`,
+    author: String(post.authorName ?? post.author ?? 'unknown'),
+    subredditName,
+    userReportReasons,
+    modReportReasons: [],
+    createdAt,
+  };
+}
+
 async function refreshQueueFromServer(): Promise<{ items: ScoredQueueItem[]; capped: boolean }> {
   const subreddit = await reddit.getCurrentSubreddit();
   const subredditName = subreddit.name;
@@ -96,6 +144,35 @@ async function refreshQueueFromServer(): Promise<{ items: ScoredQueueItem[]; cap
   await redis.set(`triage:${subredditName}:capped`, rawItems.length >= 500 ? '1' : '0');
 
   return { items, capped: rawItems.length >= 500 };
+}
+
+async function scanRecentPostsFromServer(): Promise<{ items: ScoredQueueItem[]; scanned: number }> {
+  const subreddit = await reddit.getCurrentSubreddit();
+  const subredditName = subreddit.name;
+  const listing = reddit.getNewPosts({
+    subredditName,
+    limit: 100,
+  });
+
+  const rawItems = [];
+  let scanned = 0;
+  for await (const post of listing) {
+    scanned += 1;
+    const normalized = normalizeScannedPost(post, subredditName);
+    if (normalized) rawItems.push(normalized);
+    if (scanned >= 100) break;
+  }
+
+  const scoredItems = rawItems.map((item) => scoreQueueItem(item));
+  const geminiApiKey = await getGeminiApiKey(settings);
+  const shadowItems = await applyGeminiShadowScoring(scoredItems, geminiApiKey);
+  const items = sortScoredItems(shadowItems);
+
+  await redis.set(getRedisKey(subredditName), JSON.stringify(items));
+  await redis.set(getMetaKey(subredditName), String(Date.now()));
+  await redis.set(`triage:${subredditName}:capped`, '0');
+
+  return { items, scanned };
 }
 
 router.get('/api/queue', async (_req, res): Promise<void> => {
@@ -126,6 +203,16 @@ router.post('/api/queue/refresh', async (_req, res): Promise<void> => {
   } catch (err) {
     console.error('[triage] /api/queue/refresh error:', err);
     res.status(500).json({ error: 'Failed to refresh queue' });
+  }
+});
+
+router.post('/api/test-data/scan-posts', async (_req, res): Promise<void> => {
+  try {
+    const result = await scanRecentPostsFromServer();
+    res.json({ items: result.items, cachedAt: Date.now(), capped: false, scanned: result.scanned });
+  } catch (err) {
+    console.error('[triage] /api/test-data/scan-posts error:', err);
+    res.status(500).json({ error: 'Failed to scan recent subreddit posts' });
   }
 });
 

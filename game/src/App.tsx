@@ -6,6 +6,7 @@ import {
   fetchQueue,
   loadTestData,
   refreshQueue,
+  scanRecentPosts,
   sendTestDigest,
 } from './utils/messages';
 import { ThemeContext, DARK, LIGHT, useTheme } from './utils/theme';
@@ -227,6 +228,7 @@ function AppInner() {
   const [actionHistoryCollapsed, setActionHistoryCollapsed] = useState(true);
   const [activeMobileTab, setActiveMobileTab] = useState<'priority' | 'queue' | 'history'>('priority');
   const [demoBusy, setDemoBusy] = useState(false);
+  const [scanBusy, setScanBusy] = useState(false);
   const [digestBusy, setDigestBusy] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -324,6 +326,24 @@ function AppInner() {
       setActiveMobileTab('priority');
     } finally {
       setDemoBusy(false);
+    }
+  };
+
+  const handleScanRecentPosts = async () => {
+    setScanBusy(true);
+    try {
+      const data = await scanRecentPosts();
+      const deduped = data.items.filter(
+        (item, index, self) => index === self.findIndex((i) => i.postId === item.postId)
+      );
+      setItems(deduped);
+      setCachedAt(data.cachedAt);
+      setCapped(data.capped ?? false);
+      setSecondsUntilRefresh(60);
+      setState('loaded');
+      setActiveMobileTab('priority');
+    } finally {
+      setScanBusy(false);
     }
   };
 
@@ -525,9 +545,10 @@ function AppInner() {
         capped={capped}
         secondsUntilRefresh={secondsUntilRefresh}
         onLoadTestData={handleLoadTestData}
+        onScanRecentPosts={handleScanRecentPosts}
         onClearTestData={handleClearTestData}
         onSendTestDigest={handleSendTestDigest}
-        isBusy={demoBusy || digestBusy}
+        isBusy={demoBusy || scanBusy || digestBusy}
         compact={isCompact}
       />
       {crisisItems.length > 0 && <CrisisBanner count={crisisItems.length} />}
