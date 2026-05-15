@@ -95,6 +95,12 @@ export async function loadTestData(): Promise<void> {
   if (!res.ok) throw new Error(`Load test data failed: ${res.status}`);
 }
 
+export async function scanRecentPosts(): Promise<QueueResponse> {
+  const res = await fetch('/api/test-data/scan-posts', { method: 'POST' });
+  if (!res.ok) throw new Error(`Scan recent posts failed: ${res.status}`);
+  return res.json() as Promise<QueueResponse>;
+}
+
 export async function clearTestData(): Promise<void> {
   const res = await fetch('/api/test-data/clear', { method: 'POST' });
   if (!res.ok) throw new Error(`Clear test data failed: ${res.status}`);
