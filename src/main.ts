@@ -125,10 +125,14 @@ Devvit.addMenuItem({
     const { reddit, ui } = context;
     try {
       const subreddit = await reddit.getCurrentSubreddit();
-      const post = await (reddit as any).submitCustomPost({
+   const post = await reddit.submitPost({
         subredditName: subreddit.name,
         title: 'Triage - Mod Queue Priority View',
-        entry: 'default',
+        preview: Devvit.createElement(
+          'vstack',
+          { height: '100%', width: '100%', alignment: 'center middle' },
+          Devvit.createElement('text', { size: 'large' }, 'Loading Triage...')
+        ),
       });
       ui.showToast('Triage opened!');
       ui.navigateTo(post);
