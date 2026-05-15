@@ -12,14 +12,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@devvit/public-api": "0.12.22",
-    "@devvit/web": "^0.12.23",
+    "@devvit/public-api": "0.12.23",
+    "@devvit/web": "0.12.23",
     "express": "^5.2.1"
   },
   "devDependencies": {
-    "@devvit/start": "^0.12.23",
+    "@devvit/start": "0.12.23",
     "@types/express": "^5.0.6",
-    "typescript": "^5.3.3",
+    "typescript": "5.8.3",
     "vite": "^8.0.13"
   },
   "private": true,

@@ -20,6 +20,22 @@
   "server": {
     "entry": "index.cjs"
   },
+  "permissions": {
+    "http": {
+      "enable": true,
+      "domains": ["generativelanguage.googleapis.com"]
+    }
+  },
+  "settings": {
+    "global": {
+      "gemini-api-key": {
+        "label": "Gemini API Key",
+        "helpText": "App-level secret used for optional AI-assisted queue scoring. Set this with the Devvit CLI, not in source code.",
+        "type": "string",
+        "isSecret": true
+      }
+    }
+  },
   "dev": {
     "subreddit": "triage_hackaton_dev"
   }

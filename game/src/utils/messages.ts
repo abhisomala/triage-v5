@@ -17,6 +17,11 @@ export interface ScoredQueueItem {
   createdAt: number;
   cachedAt: number;
   lastSeenAt?: number;
+  aiTier?: Tier;
+  aiConfidence?: number;
+  aiReason?: string;
+  aiModel?: string;
+  aiScoredAt?: number;
 }
 
 export interface QueueResponse {

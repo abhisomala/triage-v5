@@ -1,6 +1,7 @@
 import type { TriggerContext } from '@devvit/public-api';
 import { fetchModQueue } from './queue.js';
 import { scoreQueueItem, sortScoredItems } from './scorer.js';
+import { applyGeminiShadowScoring, getGeminiApiKey } from './aiScorer.js';
 import type { ScoredQueueItem } from './types.js';
 
 export function getRedisKey(subredditName: string): string {
@@ -71,7 +72,9 @@ export async function refreshQueue(context: TriggerContext): Promise<void> {
     const scoredItems: ScoredQueueItem[] = rawItems.map(item =>
       scoreQueueItem(item, customUrgent, customReview, promoteToUrgent, demoteToRoutine)
     );
-    const sortedItems = sortScoredItems(scoredItems);
+    const geminiApiKey = await getGeminiApiKey(context.settings);
+    const shadowItems = await applyGeminiShadowScoring(scoredItems, geminiApiKey);
+    const sortedItems = sortScoredItems(shadowItems);
 
     await context.redis.set(getRedisKey(subredditName), JSON.stringify(sortedItems));
     await context.redis.set(getMetaKey(subredditName), String(Date.now()));

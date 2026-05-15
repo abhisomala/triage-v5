@@ -2,8 +2,10 @@ import express from 'express';
 import { createServer, getServerPort } from '@devvit/web/server';
 import { reddit } from '@devvit/reddit';
 import { redis } from '@devvit/redis';
+import { settings } from '@devvit/settings';
 import type { ScoredQueueItem } from '../types.js';
 import { scoreQueueItem, sortScoredItems } from '../scorer.js';
+import { applyGeminiShadowScoring, getGeminiApiKey } from '../aiScorer.js';
 import { buildWeeklyDigestText, type WeeklyDigestStats } from '../scheduler.js';
 
 const app = express();
@@ -85,7 +87,10 @@ async function refreshQueueFromServer(): Promise<{ items: ScoredQueueItem[]; cap
     if (rawItems.length >= 500) break;
   }
 
-  const items = sortScoredItems(rawItems.map((item) => scoreQueueItem(item)));
+  const scoredItems = rawItems.map((item) => scoreQueueItem(item));
+  const geminiApiKey = await getGeminiApiKey(settings);
+  const shadowItems = await applyGeminiShadowScoring(scoredItems, geminiApiKey);
+  const items = sortScoredItems(shadowItems);
   await redis.set(getRedisKey(subredditName), JSON.stringify(items));
   await redis.set(getMetaKey(subredditName), String(Date.now()));
   await redis.set(`triage:${subredditName}:capped`, rawItems.length >= 500 ? '1' : '0');
@@ -124,7 +129,7 @@ router.post('/api/queue/refresh', async (_req, res): Promise<void> => {
   }
 });
 
-function makeTestQueue(subredditName: string): ScoredQueueItem[] {
+async function makeTestQueue(subredditName: string): Promise<ScoredQueueItem[]> {
   const now = Date.now();
   const rawItems = [
     {
@@ -179,15 +184,17 @@ function makeTestQueue(subredditName: string): ScoredQueueItem[] {
     },
   ];
 
-  return rawItems
+  const scoredItems = rawItems
     .map((item) => scoreQueueItem(item))
     .sort((a, b) => (b.score !== a.score ? b.score - a.score : b.createdAt - a.createdAt));
+  const geminiApiKey = await getGeminiApiKey(settings);
+  return sortScoredItems(await applyGeminiShadowScoring(scoredItems, geminiApiKey));
 }
 
 router.post('/api/test-data/load', async (_req, res): Promise<void> => {
   try {
     const subreddit = await reddit.getCurrentSubreddit();
-    const items = makeTestQueue(subreddit.name);
+    const items = await makeTestQueue(subreddit.name);
     await redis.set(getRedisKey(subreddit.name), JSON.stringify(items));
     await redis.set(getMetaKey(subreddit.name), String(Date.now()));
     await redis.set(`triage:${subreddit.name}:capped`, '0');

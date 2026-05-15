@@ -65,6 +65,11 @@ export function QueueCard({
   const tierBg         = item.tier === 'urgent' ? t.urgentBg     : item.tier === 'review' ? t.reviewBg     : t.routineBg;
   const tierBorderCol  = item.tier === 'urgent' ? t.urgentBorder : item.tier === 'review' ? t.reviewBorder : t.routineBorder;
   const cardLeftBorder = item.tier === 'urgent' ? t.urgentBadge  : item.tier === 'review' ? t.reviewBadge  : t.border;
+  const aiTierLabel = item.aiTier === 'urgent' ? 'Urgent' : item.aiTier === 'review' ? 'Review' : item.aiTier === 'routine' ? 'Routine' : '';
+  const aiTierColor = item.aiTier === 'urgent' ? t.urgentBadge : item.aiTier === 'review' ? t.reviewBadge : t.routineBadge;
+  const aiConfidenceLabel = typeof item.aiConfidence === 'number'
+    ? `${Math.round(item.aiConfidence * 100)}%`
+    : '';
 
   return (
     <div style={{
@@ -198,6 +203,39 @@ export function QueueCard({
       }}>
         {item.topReason}
       </p>
+
+      {item.aiTier && (
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          minWidth: 0,
+          fontFamily: "'Geist', sans-serif",
+          fontSize: '11px',
+          color: t.textSecondary,
+        }}>
+          <span style={{
+            flexShrink: 0,
+            fontFamily: "'Geist Mono', monospace",
+            fontWeight: 700,
+            color: aiTierColor,
+            textTransform: 'uppercase' as const,
+            letterSpacing: '0.08em',
+          }}>
+            AI {aiTierLabel}{aiConfidenceLabel ? ` ${aiConfidenceLabel}` : ''}
+          </span>
+          {item.aiReason && (
+            <span style={{
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap' as const,
+            }}>
+              {item.aiReason}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Row 4 — footer */}
       <div style={{

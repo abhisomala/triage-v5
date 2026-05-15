@@ -1,25 +1,30 @@
-// Severity tiers — these drive the badge colors and sort order
+// Severity tiers drive badge colors and sort order.
 export type Tier = 'urgent' | 'review' | 'routine';
 
-// A single mod queue item after scoring
+// A single mod queue item after scoring.
 export interface ScoredQueueItem {
   postId: string;
   title: string;
-  permalink: string;       // Full Reddit URL e.g. https://reddit.com/r/sub/comments/...
+  permalink: string;
   author: string;
   subredditName: string;
   tier: Tier;
-  score: number;           // 100 = urgent, 50 = review, 10 = routine
+  score: number;
   userReportReasons: string[];
   modReportReasons: string[];
-  topReason: string;       // The most severe reason string to display on the card
-  reportCount: number;     // total reports: userReportReasons.length + modReportReasons.length
-  createdAt: number;       // Unix timestamp ms — used for tiebreaking within tiers
-  cachedAt: number;        // Unix timestamp ms — when this item was last scored and cached
-  lastSeenAt?: number;     // Unix timestamp ms — when a mod last actioned this item, undefined if unreviewed
+  topReason: string;
+  reportCount: number;
+  createdAt: number;
+  cachedAt: number;
+  lastSeenAt?: number;
+  aiTier?: Tier;
+  aiConfidence?: number;
+  aiReason?: string;
+  aiModel?: string;
+  aiScoredAt?: number;
 }
 
-// Message types for WebView <-> Devvit backend communication
+// Message types for WebView <-> Devvit backend communication.
 export type DevvitToWebMessage =
   | { type: 'QUEUE_DATA'; items: ScoredQueueItem[]; cachedAt: number; capped?: boolean }
   | { type: 'LOADING' }
