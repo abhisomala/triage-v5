@@ -12,6 +12,46 @@ interface QueueCardProps {
   onToggleSelected?: (postId: string) => void;
 }
 
+const CRISIS_TERMS = [
+  'suicide',
+  'suicidal',
+  'self-harm',
+  'self harm',
+  'selfharm',
+  'kill myself',
+  'end my life',
+  'better off dead',
+  "wasn't alive",
+  'wasnt alive',
+  'not alive',
+  'hate myself',
+];
+
+const VIOLENCE_TERMS = ['threat', 'threatening', 'violence', 'violent', 'murder', 'kill you', 'hurt you', 'shoot', 'stab', 'dox', 'doxxing'];
+const REVIEW_TERMS = ['harassment', 'stalking', 'hate speech', 'minor', 'child', 'sexual', 'illegal', 'impersonation', 'misinformation', 'nsfw', 'off topic', 'off-topic'];
+const ROUTINE_TERMS = ['spam', 'repost', 'wrong flair', 'duplicate', 'low effort'];
+
+function inferVisibleThreatScore(item: ScoredQueueItem): number {
+  if (typeof item.aiThreatScore === 'number') return item.aiThreatScore;
+  if (typeof item.aiConfidence === 'number') return Math.round(item.aiConfidence * 100);
+
+  const text = [
+    item.title,
+    item.contentSnippet ?? '',
+    item.topReason,
+    ...item.userReportReasons,
+    ...item.modReportReasons,
+  ].join(' ').toLowerCase();
+
+  if (CRISIS_TERMS.some((term) => text.includes(term))) return 96;
+  if (VIOLENCE_TERMS.some((term) => text.includes(term))) return 92;
+  if (REVIEW_TERMS.some((term) => text.includes(term))) return item.tier === 'urgent' ? 90 : 70;
+  if (ROUTINE_TERMS.some((term) => text.includes(term))) return 50;
+  if (item.tier === 'urgent') return 90;
+  if (item.tier === 'review') return 70;
+  return 35;
+}
+
 export function QueueCard({
   item,
   onModerated,
@@ -67,10 +107,28 @@ export function QueueCard({
   const aiDisagreement = item.aiTier === 'urgent' && item.tier !== 'urgent' && typeof item.aiConfidence === 'number' && item.aiConfidence >= 0.75;
   const cardLeftBorder = item.tier === 'urgent' ? t.urgentBadge : item.tier === 'review' ? t.reviewBadge : t.border;
   const aiTierLabel = item.aiTier === 'urgent' ? 'Urgent' : item.aiTier === 'review' ? 'Review' : item.aiTier === 'routine' ? 'Routine' : '';
-  const aiTierColor = item.aiTier === 'urgent' ? t.urgentBadge : item.aiTier === 'review' ? t.reviewBadge : t.routineBadge;
-  const aiConfidenceLabel = typeof item.aiConfidence === 'number'
-    ? `${Math.round(item.aiConfidence * 100)}%`
-    : '';
+  const aiScore = inferVisibleThreatScore(item);
+  const aiThreatLevel = item.aiThreatLevel ?? (
+    aiScore >= 95 ? 'crisis'
+      : aiScore >= 90 ? 'severe'
+      : aiScore >= 70 ? 'review'
+      : aiScore >= 50 ? 'routine'
+      : 'normal'
+  );
+  const aiTierColor =
+    aiThreatLevel === 'crisis' || aiThreatLevel === 'severe'
+      ? t.urgentBadge
+      : aiThreatLevel === 'review'
+      ? t.reviewBadge
+      : aiThreatLevel === 'routine'
+      ? t.routineBadge
+      : t.textMuted;
+  const aiThreatLabel =
+    aiThreatLevel === 'crisis' ? 'Crisis'
+    : aiThreatLevel === 'severe' ? 'Severe'
+    : aiThreatLevel === 'review' ? 'Needs review'
+    : aiThreatLevel === 'routine' ? 'Routine'
+    : aiTierLabel || 'Normal';
 
   return (
     <div style={{
@@ -209,35 +267,69 @@ export function QueueCard({
         {item.topReason}
       </p>
 
-      {item.aiTier && (
+      {(
         <div style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '6px',
-          minWidth: 0,
+          flexWrap: 'wrap' as const,
+          gap: '4px',
           fontFamily: "'Geist', sans-serif",
-          fontSize: '11px',
-          color: t.textSecondary,
+          fontSize: '12px',
+          minWidth: 0,
         }}>
+          {/* AI tier label — uses same color as the tier badge */}
           <span style={{
             flexShrink: 0,
             fontFamily: "'Geist Mono', monospace",
             fontWeight: 700,
+            fontSize: '11px',
             color: aiTierColor,
             textTransform: 'uppercase' as const,
             letterSpacing: '0.08em',
           }}>
-            AI {aiTierLabel}{aiConfidenceLabel ? ` ${aiConfidenceLabel}` : ''}
+            AI threat {aiScore}% {aiThreatLabel}
           </span>
-          {item.aiReason && (
+          {/* Confidence percentage — bold, slightly larger */}
+          {aiConfidenceLabel && (
             <span style={{
-              minWidth: 0,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap' as const,
+              flexShrink: 0,
+              fontWeight: 700,
+              fontSize: '12px',
+              color: t.textSecondary,
             }}>
-              {item.aiReason}
+              {aiConfidenceLabel}
             </span>
+          )}
+          {/* "AI promoted" badge — only when the item was auto-promoted */}
+          {item.aiPromoted && (
+            <>
+              <span style={{ color: t.textMuted, fontSize: '11px', flexShrink: 0 }}>·</span>
+              <span style={{
+                flexShrink: 0,
+                fontSize: '11px',
+                fontWeight: 600,
+                color: t.accent,
+              }}>
+                AI promoted
+              </span>
+            </>
+          )}
+          {/* Separator dot + reason text */}
+          {item.aiReason && (
+            <>
+              <span style={{ color: t.textMuted, fontSize: '11px', flexShrink: 0 }}>·</span>
+              <span style={{
+                fontSize: '12px',
+                color: t.textSecondary,
+                fontStyle: 'italic',
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap' as const,
+              }}>
+                {item.aiReason}
+              </span>
+            </>
           )}
         </div>
       )}

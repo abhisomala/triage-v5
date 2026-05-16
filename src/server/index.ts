@@ -14,6 +14,19 @@ app.use(express.json());
 
 const router = express.Router();
 
+interface RawServerQueueItem {
+  postId: string;
+  title: string;
+  permalink: string;
+  author: string;
+  subredditName: string;
+  contentSnippet?: string;
+  source: 'modqueue' | 'subreddit';
+  userReportReasons: string[];
+  modReportReasons: string[];
+  createdAt: number;
+}
+
 function getRedisKey(subredditName: string): string {
   return `triage:${subredditName}:queue`;
 }
@@ -34,7 +47,7 @@ function getWeeklyBaseKey(subredditName: string): string {
   return `triage:${subredditName}:weekly`;
 }
 
-function normalizeServerPost(post: any, subredditName: string) {
+function normalizeServerPost(post: any, subredditName: string): RawServerQueueItem | null {
   if (!post || !post.id) return null;
 
   const userReportReasons = Array.isArray(post.userReportReasons)
@@ -66,6 +79,8 @@ function normalizeServerPost(post: any, subredditName: string) {
       : post.url ?? `https://reddit.com/r/${subredditName}`,
     author: String(post.authorName ?? post.author ?? 'unknown'),
     subredditName,
+    contentSnippet: getContentSnippet(post),
+    source: 'modqueue' as const,
     userReportReasons,
     modReportReasons,
     createdAt,
@@ -91,12 +106,11 @@ function inferAttentionReasons(post: any): string[] {
   return reasons;
 }
 
-function normalizeScannedPost(post: any, subredditName: string) {
+function normalizeScannedPost(post: any, subredditName: string): RawServerQueueItem | null {
   if (!post || !post.id) return null;
   if (post.removed === true || post.spam === true) return null;
 
   const userReportReasons = inferAttentionReasons(post);
-  if (userReportReasons.length === 0) return null;
 
   const createdAt =
     post.createdAt instanceof Date
@@ -113,10 +127,49 @@ function normalizeScannedPost(post: any, subredditName: string) {
       : post.url ?? `https://reddit.com/r/${subredditName}`,
     author: String(post.authorName ?? post.author ?? 'unknown'),
     subredditName,
-    userReportReasons,
+    contentSnippet: getContentSnippet(post),
+    source: 'subreddit' as const,
+    userReportReasons: userReportReasons.length > 0 ? userReportReasons : ['recent subreddit post'],
     modReportReasons: [],
     createdAt,
   };
+}
+
+function getContentSnippet(post: any): string | undefined {
+  const body = String(post.body ?? post.selftext ?? '').trim();
+  return body ? body.slice(0, 800) : undefined;
+}
+
+function mergeRawItems(items: Array<RawServerQueueItem | null>) {
+  const byPostId = new Map<string, RawServerQueueItem>();
+
+  for (const item of items) {
+    if (!item) continue;
+    const existing = byPostId.get(item.postId);
+    if (!existing) {
+      byPostId.set(item.postId, item);
+      continue;
+    }
+
+    byPostId.set(item.postId, {
+      ...existing,
+      ...item,
+      userReportReasons: [...new Set([...existing.userReportReasons, ...item.userReportReasons])],
+      modReportReasons: [...new Set([...existing.modReportReasons, ...item.modReportReasons])],
+      source: item.source === 'modqueue' || existing.source === 'modqueue' ? 'modqueue' : 'subreddit',
+    });
+  }
+
+  return [...byPostId.values()];
+}
+
+function shouldShowQueueItem(item: ScoredQueueItem): boolean {
+  if (item.source !== 'subreddit') return true;
+
+  const score = item.aiThreatScore;
+  if (typeof score === 'number') return score >= 50;
+
+  return !item.userReportReasons.every((reason) => reason === 'recent subreddit post');
 }
 
 async function refreshQueueFromServer(): Promise<{ items: ScoredQueueItem[]; capped: boolean }> {
@@ -135,10 +188,23 @@ async function refreshQueueFromServer(): Promise<{ items: ScoredQueueItem[]; cap
     if (rawItems.length >= 500) break;
   }
 
-  const scoredItems = rawItems.map((item) => scoreQueueItem(item));
+  const recentListing = reddit.getNewPosts({
+    subredditName,
+    limit: 100,
+  });
+
+  let scanned = 0;
+  for await (const post of recentListing) {
+    scanned += 1;
+    rawItems.push(normalizeScannedPost(post, subredditName));
+    if (scanned >= 100) break;
+  }
+
+  const mergedItems = mergeRawItems(rawItems);
+  const scoredItems = mergedItems.map((item) => scoreQueueItem(item));
   const geminiApiKey = await getGeminiApiKey(settings);
   const shadowItems = await applyGeminiShadowScoring(scoredItems, geminiApiKey);
-  const items = sortScoredItems(shadowItems);
+  const items = sortScoredItems(shadowItems.filter(shouldShowQueueItem));
   await redis.set(getRedisKey(subredditName), JSON.stringify(items));
   await redis.set(getMetaKey(subredditName), String(Date.now()));
   await redis.set(`triage:${subredditName}:capped`, rawItems.length >= 500 ? '1' : '0');
@@ -166,7 +232,7 @@ async function scanRecentPostsFromServer(): Promise<{ items: ScoredQueueItem[]; 
   const scoredItems = rawItems.map((item) => scoreQueueItem(item));
   const geminiApiKey = await getGeminiApiKey(settings);
   const shadowItems = await applyGeminiShadowScoring(scoredItems, geminiApiKey);
-  const items = sortScoredItems(shadowItems);
+  const items = sortScoredItems(shadowItems.filter(shouldShowQueueItem));
 
   await redis.set(getRedisKey(subredditName), JSON.stringify(items));
   await redis.set(getMetaKey(subredditName), String(Date.now()));
@@ -285,14 +351,28 @@ async function makeTestQueue(subredditName: string): Promise<ScoredQueueItem[]> 
   return sortScoredItems(await applyGeminiShadowScoring(scoredItems, geminiApiKey));
 }
 
+async function handleSeedRequest(subredditName: string, res: any): Promise<void> {
+  const items = await makeTestQueue(subredditName);
+  await redis.set(getRedisKey(subredditName), JSON.stringify(items));
+  await redis.set(getMetaKey(subredditName), String(Date.now()));
+  await redis.set(`triage:${subredditName}:capped`, '0');
+  res.json({ success: true, count: items.length });
+}
+
+router.post('/api/seed', async (_req, res): Promise<void> => {
+  try {
+    const subreddit = await reddit.getCurrentSubreddit();
+    await handleSeedRequest(subreddit.name, res);
+  } catch (err) {
+    console.error('[triage] /api/seed error:', err);
+    res.status(500).json({ error: 'Failed to seed demo data' });
+  }
+});
+
 router.post('/api/test-data/load', async (_req, res): Promise<void> => {
   try {
     const subreddit = await reddit.getCurrentSubreddit();
-    const items = await makeTestQueue(subreddit.name);
-    await redis.set(getRedisKey(subreddit.name), JSON.stringify(items));
-    await redis.set(getMetaKey(subreddit.name), String(Date.now()));
-    await redis.set(`triage:${subreddit.name}:capped`, '0');
-    res.json({ success: true, count: items.length });
+    await handleSeedRequest(subreddit.name, res);
   } catch (err) {
     console.error('[triage] /api/test-data/load error:', err);
     res.status(500).json({ error: 'Failed to load test data' });
