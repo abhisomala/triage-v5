@@ -290,18 +290,18 @@ export function QueueCard({
             AI threat {aiScore}% {aiThreatLabel}
           </span>
           {/* Confidence percentage — bold, slightly larger */}
-          {aiConfidenceLabel && (
+          {false && (
             <span style={{
               flexShrink: 0,
               fontWeight: 700,
               fontSize: '12px',
               color: t.textSecondary,
             }}>
-              {aiConfidenceLabel}
+              {''}
             </span>
           )}
           {/* "AI promoted" badge — only when the item was auto-promoted */}
-          {item.aiPromoted && (
+          {false && (
             <>
               <span style={{ color: t.textMuted, fontSize: '11px', flexShrink: 0 }}>·</span>
               <span style={{

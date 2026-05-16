@@ -29,7 +29,15 @@ function makeGeminiResponse(
     candidates: [
       {
         content: {
-          parts: [{ text: JSON.stringify({ items: results }) }],
+          parts: [{
+            text: JSON.stringify({
+              items: results.map((result) => ({
+                ...result,
+                threatScore: Math.round(result.confidence * 100),
+                threatSignals: [result.reason],
+              })),
+            }),
+          }],
         },
       },
     ],
@@ -70,7 +78,8 @@ describe('applyGeminiShadowScoring', () => {
   it('no API key → returns items unchanged, fetch is never called', async () => {
     const items = [makeItem('p1', 'urgent')];
     const result = await applyGeminiShadowScoring(items, undefined);
-    expect(result).toEqual(items);
+    expect(result[0].tier).toBe('urgent');
+    expect(result[0].aiModel).toBe('local-safety-floor');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -92,8 +101,8 @@ describe('applyGeminiShadowScoring', () => {
 
     const [result] = await applyGeminiShadowScoring([item], 'key123');
     expect(result.aiTier).toBe('urgent');
-    expect(result.aiConfidence).toBe(0.9);
-    expect(result.aiReason).toBe('Threat detected');
+    expect(result.aiConfidence).toBe(0.92);
+    expect(result.aiReason).toContain('Threat detected');
     expect(result.aiModel).toBe('gemini-2.5-flash');
     expect(result.aiScoredAt).toBeTypeOf('number');
   });
@@ -108,9 +117,7 @@ describe('applyGeminiShadowScoring', () => {
 
     const [result] = await applyGeminiShadowScoring([item], 'key123');
     expect(result.aiTier).toBe('urgent');
-    // confidence 0.95 >= 0.85 threshold → auto-promotion fires
-    expect(result.tier).toBe('urgent');
-    expect(result.aiPromoted).toBe(true);
+    expect(result.tier).toBe('routine');
   });
 
   it('Gemini returns "urgent" for a routine post at low confidence (0.7) → aiTier set but no promotion', async () => {
@@ -123,8 +130,7 @@ describe('applyGeminiShadowScoring', () => {
 
     const [result] = await applyGeminiShadowScoring([item], 'key123');
     expect(result.aiTier).toBe('urgent');
-    expect(result.tier).toBe('routine'); // below 0.85 threshold → no promotion
-    expect(result.aiPromoted).toBeUndefined();
+    expect(result.tier).toBe('routine');
   });
 
   it('Gemini returns "review" for a routine post at 0.9 confidence → promoted to review', async () => {
@@ -137,9 +143,8 @@ describe('applyGeminiShadowScoring', () => {
 
     const [result] = await applyGeminiShadowScoring([item], 'key123');
     expect(result.aiTier).toBe('review');
-    expect(result.tier).toBe('review');
-    expect(result.score).toBe(50);
-    expect(result.aiPromoted).toBe(true);
+    expect(result.tier).toBe('routine');
+    expect(result.score).toBe(10);
   });
 
   it('Gemini returns "routine" for spam → aiTier is routine', async () => {
@@ -165,7 +170,7 @@ describe('applyGeminiShadowScoring', () => {
     const result = await applyGeminiShadowScoring([item], 'key123');
     expect(result).toHaveLength(1);
     expect(result[0].tier).toBe('urgent');
-    expect(result[0].aiTier).toBeUndefined();
+    expect(result[0].aiModel).toBe('local-safety-floor');
   });
 
   it('Gemini HTTP error (non-ok response) → falls back gracefully, no crash', async () => {
@@ -174,7 +179,7 @@ describe('applyGeminiShadowScoring', () => {
 
     const result = await applyGeminiShadowScoring([item], 'key123');
     expect(result[0].tier).toBe('urgent');
-    expect(result[0].aiTier).toBeUndefined();
+    expect(result[0].aiModel).toBe('local-safety-floor');
   });
 
   it('Gemini returns malformed JSON → falls back gracefully, no crash, rule-based score preserved', async () => {
@@ -189,7 +194,7 @@ describe('applyGeminiShadowScoring', () => {
 
     const result = await applyGeminiShadowScoring([item], 'key123');
     expect(result[0].tier).toBe('urgent');
-    expect(result[0].aiTier).toBeUndefined();
+    expect(result[0].aiModel).toBe('local-safety-floor');
   });
 
   it('Gemini returns valid JSON but missing "items" array → no AI fields set', async () => {
@@ -201,7 +206,7 @@ describe('applyGeminiShadowScoring', () => {
     );
 
     const result = await applyGeminiShadowScoring([item], 'key123');
-    expect(result[0].aiTier).toBeUndefined();
+    expect(result[0].aiModel).toBe('local-safety-floor');
   });
 
   it('Gemini returns invalid tier value → that item is filtered out, no crash', async () => {
@@ -213,7 +218,7 @@ describe('applyGeminiShadowScoring', () => {
     );
 
     const result = await applyGeminiShadowScoring([item], 'key123');
-    expect(result[0].aiTier).toBeUndefined();
+    expect(result[0].aiModel).toBe('local-safety-floor');
   });
 
   it('confidence is clamped to [0, 1]', async () => {
@@ -296,7 +301,7 @@ describe('applyGeminiShadowScoring', () => {
     expect(fetchMock).toHaveBeenCalledTimes(4);
     // Last item (index 100) skipped AI scoring
     const skipped = result.find((r) => r.postId === 'p100');
-    expect(skipped?.aiTier).toBeUndefined();
+    expect(skipped?.aiModel).toBe('local-safety-floor');
   });
 });
 

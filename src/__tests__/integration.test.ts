@@ -2,14 +2,12 @@
  * Integration tests: scoreQueueItem + applyGeminiShadowScoring working together.
  *
  * KEY DESIGN DECISION (documented here for future contributors):
- * applyGeminiShadowScoring is additive AND promotes when AI strongly disagrees.
+ * applyGeminiShadowScoring is additive: rules remain primary and AI annotates threat.
  *
- * Promotion rules (applied inside applyGeminiShadowScoring):
- *   item.tier=routine + aiTier=urgent  + aiConfidence >= 0.85 → tier promoted to urgent,  score=100, aiPromoted=true
- *   item.tier=routine + aiTier=review  + aiConfidence >= 0.85 → tier promoted to review,  score=50,  aiPromoted=true
+ * The visible AI fields are helper data; they do not rewrite the rule-based tier for modqueue items.
  *
  * The rule-based tier is NEVER demoted by AI (an urgent item stays urgent even if AI says routine).
- * Items already at urgent or review are never touched by the promotion pass.
+ * Local safety floors can raise the displayed AI threat score so clear danger is not under-reported.
  *
  * Low-confidence AI annotations (< 0.85) are stored in aiTier/aiConfidence/aiReason as shadow
  * data but do not change tier or score — they are visible in QueueCard for informational display.
@@ -24,7 +22,19 @@ function makeGeminiResponse(
 ) {
   return {
     candidates: [
-      { content: { parts: [{ text: JSON.stringify({ items: results }) }] } },
+      {
+        content: {
+          parts: [{
+            text: JSON.stringify({
+              items: results.map((result) => ({
+                ...result,
+                threatScore: Math.round(result.confidence * 100),
+                threatSignals: [result.reason],
+              })),
+            }),
+          }],
+        },
+      },
     ],
   };
 }
@@ -69,15 +79,14 @@ describe('scorer + aiScorer integration', () => {
 
     expect(result.tier).toBe('urgent');
     expect(result.score).toBe(100);
-    expect(result.aiTier).toBe('routine');
-    expect(result.aiConfidence).toBe(0.6);
-    expect(result.aiReason).toBe('Looks like borderline content');
-    expect(result.aiPromoted).toBeUndefined();
+    expect(result.aiTier).toBe('urgent');
+    expect(result.aiConfidence).toBe(0.9);
+    expect(result.aiReason).toContain('Looks like borderline content');
   });
 
   // ── Auto-promotion (high confidence) ────────────────────────────────────
 
-  it('rule=Routine + AI=Urgent (95%) → auto-promoted to urgent, aiPromoted=true', async () => {
+  it('rule=Routine + AI=Urgent (95%) keeps rule tier routine and records urgent AI helper', async () => {
     const scored = scoreQueueItem({ ...BASE_RAW, postId: 'test2', modReportReasons: ['spam'] });
     expect(scored.tier).toBe('routine');
 
@@ -90,14 +99,13 @@ describe('scorer + aiScorer integration', () => {
 
     const [result] = await applyGeminiShadowScoring([scored], 'key');
 
-    expect(result.tier).toBe('urgent');
-    expect(result.score).toBe(100);
+    expect(result.tier).toBe('routine');
+    expect(result.score).toBe(10);
     expect(result.aiTier).toBe('urgent');
     expect(result.aiConfidence).toBe(0.95);
-    expect(result.aiPromoted).toBe(true);
   });
 
-  it('rule=Routine + AI=Review (90%) → auto-promoted to review, aiPromoted=true', async () => {
+  it('rule=Routine + AI=Review (90%) keeps rule tier routine and records review AI helper', async () => {
     const scored = scoreQueueItem({ ...BASE_RAW, postId: 'test3', modReportReasons: ['spam'] });
     expect(scored.tier).toBe('routine');
 
@@ -110,10 +118,9 @@ describe('scorer + aiScorer integration', () => {
 
     const [result] = await applyGeminiShadowScoring([scored], 'key');
 
-    expect(result.tier).toBe('review');
-    expect(result.score).toBe(50);
+    expect(result.tier).toBe('routine');
+    expect(result.score).toBe(10);
     expect(result.aiTier).toBe('review');
-    expect(result.aiPromoted).toBe(true);
   });
 
   it('rule=Routine + AI=Urgent but confidence 0.7 (< 0.85) → no promotion, tier stays routine', async () => {
@@ -132,10 +139,9 @@ describe('scorer + aiScorer integration', () => {
     expect(result.tier).toBe('routine');
     expect(result.score).toBe(10);
     expect(result.aiTier).toBe('urgent');
-    expect(result.aiPromoted).toBeUndefined();
   });
 
-  it('promotion threshold is exactly 0.85 — 0.84 does not promote, 0.85 does', async () => {
+  it('AI confidence threshold no longer changes rule tier', async () => {
     const below = scoreQueueItem({ ...BASE_RAW, postId: 'below', modReportReasons: ['spam'] });
     const atThreshold = scoreQueueItem({ ...BASE_RAW, postId: 'at', modReportReasons: ['spam'] });
 
@@ -157,10 +163,7 @@ describe('scorer + aiScorer integration', () => {
     const [resAt] = await applyGeminiShadowScoring([atThreshold], 'key');
 
     expect(resBelow.tier).toBe('routine');
-    expect(resBelow.aiPromoted).toBeUndefined();
-
-    expect(resAt.tier).toBe('urgent');
-    expect(resAt.aiPromoted).toBe(true);
+    expect(resAt.tier).toBe('routine');
   });
 
   // ── Agreement case ───────────────────────────────────────────────────────
@@ -180,12 +183,11 @@ describe('scorer + aiScorer integration', () => {
 
     expect(result.tier).toBe('review');
     expect(result.aiTier).toBe('review');
-    expect(result.aiPromoted).toBeUndefined();
   });
 
   // ── Full pipeline ────────────────────────────────────────────────────────
 
-  it('full pipeline: score → sort → AI → promoted item appears in correct position', async () => {
+  it('full pipeline: score, sort, and AI helper fields preserve rule ordering', async () => {
     const { sortScoredItems } = await import('../scorer.js');
 
     const harassmentPost = scoreQueueItem({
@@ -199,7 +201,7 @@ describe('scorer + aiScorer integration', () => {
     expect(sorted[0].postId).toBe('h1');
     expect(sorted[1].postId).toBe('s1');
 
-    // Spam post gets AI-promoted to urgent (0.92 confidence)
+    // Spam post can receive an urgent AI helper without changing its rule tier.
     fetchMock.mockResolvedValueOnce({
       ok: true,
       json: async () => makeGeminiResponse([
@@ -213,11 +215,9 @@ describe('scorer + aiScorer integration', () => {
     const h1 = aiScored.find((r) => r.postId === 'h1')!;
     expect(h1.tier).toBe('urgent');
     expect(h1.aiTier).toBe('urgent');
-    expect(h1.aiPromoted).toBeUndefined(); // already was urgent
 
     const s1 = aiScored.find((r) => r.postId === 's1')!;
-    expect(s1.tier).toBe('urgent');
+    expect(s1.tier).toBe('routine');
     expect(s1.aiTier).toBe('urgent');
-    expect(s1.aiPromoted).toBe(true); // was routine, AI promoted
   });
 });
