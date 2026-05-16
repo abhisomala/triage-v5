@@ -40,12 +40,7 @@ export async function getGeminiApiKey(settings: SettingsLike): Promise<string | 
     console.warn(`[triage] Could not read ${GEMINI_API_KEY_SETTING}:`, err);
   }
 
-  try {
-    const legacyApiKey = await settings.get<string>(LEGACY_GEMINI_API_KEY_SETTING);
-    if (legacyApiKey?.trim()) return legacyApiKey.trim();
-  } catch (err) {
-    console.warn(`[triage] Could not read ${LEGACY_GEMINI_API_KEY_SETTING}:`, err);
-  }
+
 
   return undefined;
 }
@@ -94,7 +89,6 @@ export async function applyGeminiShadowScoring(
     };
   });
 
-<<<<<<< Updated upstream
   return promoteByAiConfidence([...scored, ...skipped]);
 }
 
@@ -112,10 +106,6 @@ function promoteByAiConfidence(items: ScoredQueueItem[]): ScoredQueueItem[] {
     }
     return item;
   });
-=======
-  return [...scored, ...skipped];
-}
->>>>>>> Stashed changes
 
 }
 
@@ -368,7 +358,7 @@ function getSubredditPostSeverityFields(
   item: ScoredQueueItem,
   result: GeminiShadowResult
 ): Pick<ScoredQueueItem, 'tier' | 'score' | 'topReason'> {
-  if (item.source !== 'subreddit' || !hasRuleAttentionSignal(item)) {
+  if (item.source !== 'subreddit') {
     return {
       tier: item.tier,
       score: item.score,
@@ -418,11 +408,4 @@ function getThreatLevel(score: number): 'normal' | 'routine' | 'review' | 'sever
 function getScore(tier: Tier, threatScore: number): number {
   const base = tier === 'urgent' ? 100 : tier === 'review' ? 50 : 10;
   return base + Math.round(clamp(threatScore, 1, 100) / 12);
-}
-
-function hasRuleAttentionSignal(item: ScoredQueueItem): boolean {
-  const reasons = [...item.userReportReasons, ...item.modReportReasons]
-    .map((reason) => reason.trim().toLowerCase())
-    .filter(Boolean);
-  return reasons.length > 0 && !reasons.every((reason) => reason === 'recent subreddit post');
 }

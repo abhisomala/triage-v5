@@ -47,27 +47,6 @@ function getWeeklyBaseKey(subredditName: string): string {
   return `triage:${subredditName}:weekly`;
 }
 
-function getSeenKey(subredditName: string, postId: string): string {
-  return `triage:${subredditName}:seen:${postId}`;
-}
-
-async function enrichSeenState(
-  subredditName: string,
-  items: ScoredQueueItem[]
-): Promise<ScoredQueueItem[]> {
-  return Promise.all(
-    items.map(async (item) => {
-      try {
-        const seenRaw = await redis.get(getSeenKey(subredditName, item.postId));
-        if (seenRaw) return { ...item, lastSeenAt: parseInt(seenRaw, 10) };
-      } catch {
-        // Non-fatal; the card can still render as unreviewed.
-      }
-      return item;
-    })
-  );
-}
-
 function normalizeServerPost(post: any, subredditName: string): RawServerQueueItem | null {
   if (!post || !post.id) return null;
 
@@ -132,7 +111,6 @@ function normalizeScannedPost(post: any, subredditName: string): RawServerQueueI
   if (post.removed === true || post.spam === true) return null;
 
   const userReportReasons = inferAttentionReasons(post);
-  if (userReportReasons.length === 0) return null;
 
   const createdAt =
     post.createdAt instanceof Date
@@ -151,7 +129,7 @@ function normalizeScannedPost(post: any, subredditName: string): RawServerQueueI
     subredditName,
     contentSnippet: getContentSnippet(post),
     source: 'subreddit' as const,
-    userReportReasons,
+    userReportReasons: userReportReasons.length > 0 ? userReportReasons : ['recent subreddit post'],
     modReportReasons: [],
     createdAt,
   };
@@ -187,19 +165,11 @@ function mergeRawItems(items: Array<RawServerQueueItem | null>) {
 
 function shouldShowQueueItem(item: ScoredQueueItem): boolean {
   if (item.source !== 'subreddit') return true;
-  if (!hasRuleAttentionSignal(item)) return false;
 
   const score = item.aiThreatScore;
   if (typeof score === 'number') return score >= 50;
 
-  return true;
-}
-
-function hasRuleAttentionSignal(item: ScoredQueueItem): boolean {
-  const reasons = [...item.userReportReasons, ...item.modReportReasons]
-    .map((reason) => reason.trim().toLowerCase())
-    .filter(Boolean);
-  return reasons.length > 0 && !reasons.every((reason) => reason === 'recent subreddit post');
+  return !item.userReportReasons.every((reason) => reason === 'recent subreddit post');
 }
 
 async function refreshQueueFromServer(): Promise<{ items: ScoredQueueItem[]; capped: boolean }> {
@@ -279,7 +249,6 @@ router.get('/api/queue', async (_req, res): Promise<void> => {
     const capped = await redis.get(`triage:${subreddit.name}:capped`);
 
     if (cached) {
-<<<<<<< Updated upstream
       const items = JSON.parse(cached) as ScoredQueueItem[];
       // Enrich items with lastSeenAt from per-post seen keys
       const enriched = await Promise.all(
@@ -288,17 +257,12 @@ router.get('/api/queue', async (_req, res): Promise<void> => {
           return seenVal ? { ...item, lastSeenAt: parseInt(seenVal) } : item;
         })
       );
-=======
-      const items = (JSON.parse(cached) as ScoredQueueItem[]).filter(shouldShowQueueItem);
-      const enriched = await enrichSeenState(subreddit.name, items);
->>>>>>> Stashed changes
       res.json({ items: enriched, cachedAt: meta ? parseInt(meta) : Date.now(), capped: capped === '1' });
       return;
     }
 
     const fresh = await refreshQueueFromServer();
-    const enriched = await enrichSeenState(subreddit.name, fresh.items);
-    res.json({ items: enriched, cachedAt: Date.now(), capped: fresh.capped });
+    res.json({ items: fresh.items, cachedAt: Date.now(), capped: fresh.capped });
   } catch (err) {
     console.error('[triage] /api/queue error:', err);
     res.status(500).json({ error: 'Failed to load queue' });
@@ -448,9 +412,6 @@ router.post('/api/moderate', async (req, res): Promise<void> => {
     const indexKey = getActionIndexKey(subreddit.name);
 
     await redis.set(actionKey, record, { expiration: new Date(timestamp + 7200 * 1000) });
-    await redis.set(getSeenKey(subreddit.name, postId), String(timestamp), {
-      expiration: new Date(timestamp + 7200 * 1000),
-    });
 
     // Maintain an index of action timestamps (keep last 20)
     const existing = await redis.get(indexKey);
@@ -494,9 +455,6 @@ router.post('/api/moderate/bulk', async (req, res): Promise<void> => {
       const timestamp = timestampBase + index;
       const record = JSON.stringify({ postId, title: '', action, timestamp });
       await redis.set(getActionKey(subreddit.name, timestamp), record, {
-        expiration: new Date(timestamp + 7200 * 1000),
-      });
-      await redis.set(getSeenKey(subreddit.name, postId), String(timestamp), {
         expiration: new Date(timestamp + 7200 * 1000),
       });
       timestamps.unshift(timestamp);

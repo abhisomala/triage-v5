@@ -104,16 +104,8 @@ export function QueueCard({
   const tierBadgeColor = item.tier === 'urgent' ? t.urgentBadge  : item.tier === 'review' ? t.reviewBadge  : t.routineBadge;
   const tierBg         = item.tier === 'urgent' ? t.urgentBg     : item.tier === 'review' ? t.reviewBg     : t.routineBg;
   const tierBorderCol  = item.tier === 'urgent' ? t.urgentBorder : item.tier === 'review' ? t.reviewBorder : t.routineBorder;
-<<<<<<< Updated upstream
   const aiDisagreement = item.aiTier === 'urgent' && item.tier !== 'urgent' && typeof item.aiConfidence === 'number' && item.aiConfidence >= 0.75;
   const cardLeftBorder = item.tier === 'urgent' ? t.urgentBadge : item.tier === 'review' ? t.reviewBadge : t.border;
-=======
-  const cardLeftBorder = item.tier === 'urgent' ? t.urgentBadge  : item.tier === 'review' ? t.reviewBadge  : t.border;
-  const aiDisagreement =
-    item.aiTier === 'urgent' &&
-    item.tier !== 'urgent' &&
-    (item.aiThreatScore ?? (typeof item.aiConfidence === 'number' ? Math.round(item.aiConfidence * 100) : 0)) >= 75;
->>>>>>> Stashed changes
   const aiTierLabel = item.aiTier === 'urgent' ? 'Urgent' : item.aiTier === 'review' ? 'Review' : item.aiTier === 'routine' ? 'Routine' : '';
   const aiScore = inferVisibleThreatScore(item);
   const aiThreatLevel = item.aiThreatLevel ?? (
@@ -142,15 +134,7 @@ export function QueueCard({
     <div style={{
       backgroundColor: t.bgCard,
       borderRadius: '10px',
-<<<<<<< Updated upstream
       border: selected ? `1px solid ${t.accent}` : '1px solid transparent',
-=======
-      border: selected
-        ? `1px solid ${t.accent}`
-        : aiDisagreement
-        ? `1px dashed ${t.urgentBorder}`
-        : '1px solid transparent',
->>>>>>> Stashed changes
       borderLeft: selected
         ? `4px solid ${t.accent}`
         : aiDisagreement
@@ -305,6 +289,31 @@ export function QueueCard({
           }}>
             AI threat {aiScore}% {aiThreatLabel}
           </span>
+          {/* Confidence percentage — bold, slightly larger */}
+          {aiConfidenceLabel && (
+            <span style={{
+              flexShrink: 0,
+              fontWeight: 700,
+              fontSize: '12px',
+              color: t.textSecondary,
+            }}>
+              {aiConfidenceLabel}
+            </span>
+          )}
+          {/* "AI promoted" badge — only when the item was auto-promoted */}
+          {item.aiPromoted && (
+            <>
+              <span style={{ color: t.textMuted, fontSize: '11px', flexShrink: 0 }}>·</span>
+              <span style={{
+                flexShrink: 0,
+                fontSize: '11px',
+                fontWeight: 600,
+                color: t.accent,
+              }}>
+                AI promoted
+              </span>
+            </>
+          )}
           {/* Separator dot + reason text */}
           {item.aiReason && (
             <>
