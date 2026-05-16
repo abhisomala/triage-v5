@@ -344,14 +344,28 @@ async function makeTestQueue(subredditName: string): Promise<ScoredQueueItem[]> 
   return sortScoredItems(await applyGeminiShadowScoring(scoredItems, geminiApiKey));
 }
 
+async function handleSeedRequest(subredditName: string, res: any): Promise<void> {
+  const items = await makeTestQueue(subredditName);
+  await redis.set(getRedisKey(subredditName), JSON.stringify(items));
+  await redis.set(getMetaKey(subredditName), String(Date.now()));
+  await redis.set(`triage:${subredditName}:capped`, '0');
+  res.json({ success: true, count: items.length });
+}
+
+router.post('/api/seed', async (_req, res): Promise<void> => {
+  try {
+    const subreddit = await reddit.getCurrentSubreddit();
+    await handleSeedRequest(subreddit.name, res);
+  } catch (err) {
+    console.error('[triage] /api/seed error:', err);
+    res.status(500).json({ error: 'Failed to seed demo data' });
+  }
+});
+
 router.post('/api/test-data/load', async (_req, res): Promise<void> => {
   try {
     const subreddit = await reddit.getCurrentSubreddit();
-    const items = await makeTestQueue(subreddit.name);
-    await redis.set(getRedisKey(subreddit.name), JSON.stringify(items));
-    await redis.set(getMetaKey(subreddit.name), String(Date.now()));
-    await redis.set(`triage:${subreddit.name}:capped`, '0');
-    res.json({ success: true, count: items.length });
+    await handleSeedRequest(subreddit.name, res);
   } catch (err) {
     console.error('[triage] /api/test-data/load error:', err);
     res.status(500).json({ error: 'Failed to load test data' });

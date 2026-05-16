@@ -556,7 +556,7 @@ function AppInner() {
       }}>
         {items.length === 0 ? (
           <div style={{ flex: 1, backgroundColor: t.bgMain, overflowY: 'auto' as const }}>
-            <EmptyState type="empty" onRefresh={handleRefresh} allActioned={wasEverPopulated} />
+            <EmptyState type="empty" onRefresh={handleRefresh} onLoadDemoData={handleLoadTestData} allActioned={wasEverPopulated} />
           </div>
         ) : (
           <>

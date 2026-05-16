@@ -40,12 +40,7 @@ export async function getGeminiApiKey(settings: SettingsLike): Promise<string | 
     console.warn(`[triage] Could not read ${GEMINI_API_KEY_SETTING}:`, err);
   }
 
-  try {
-    const legacyApiKey = await settings.get<string>(LEGACY_GEMINI_API_KEY_SETTING);
-    if (legacyApiKey?.trim()) return legacyApiKey.trim();
-  } catch {
-    // Older local setups used an underscore key; ignore if it is not configured.
-  }
+
 
   return undefined;
 }
@@ -94,7 +89,22 @@ export async function applyGeminiShadowScoring(
     };
   });
 
-  return [...scored, ...skipped];
+  return promoteByAiConfidence([...scored, ...skipped]);
+}
+
+const AI_PROMOTE_THRESHOLD = 0.85;
+const TIER_SCORES: Record<string, number> = { urgent: 100, review: 50, routine: 10 };
+
+function promoteByAiConfidence(items: ScoredQueueItem[]): ScoredQueueItem[] {
+  return items.map((item) => {
+    if (item.tier !== 'routine') return item;
+    if (!item.aiTier || typeof item.aiConfidence !== 'number') return item;
+    if (item.aiConfidence < AI_PROMOTE_THRESHOLD) return item;
+    if (item.aiTier === 'urgent' || item.aiTier === 'review') {
+      return { ...item, tier: item.aiTier, score: TIER_SCORES[item.aiTier], aiPromoted: true };
+    }
+    return item;
+  });
 }
 
 function applyLocalThreatFallback(item: ScoredQueueItem): ScoredQueueItem {

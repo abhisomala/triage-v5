@@ -266,31 +266,65 @@ export function QueueCard({
         <div style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '6px',
-          minWidth: 0,
+          flexWrap: 'wrap' as const,
+          gap: '4px',
           fontFamily: "'Geist', sans-serif",
-          fontSize: '11px',
-          color: t.textSecondary,
+          fontSize: '12px',
+          minWidth: 0,
         }}>
+          {/* AI tier label — uses same color as the tier badge */}
           <span style={{
             flexShrink: 0,
             fontFamily: "'Geist Mono', monospace",
             fontWeight: 700,
+            fontSize: '11px',
             color: aiTierColor,
             textTransform: 'uppercase' as const,
             letterSpacing: '0.08em',
           }}>
             AI threat {aiScore}% {aiThreatLabel}
           </span>
-          {item.aiReason && (
+          {/* Confidence percentage — bold, slightly larger */}
+          {aiConfidenceLabel && (
             <span style={{
-              minWidth: 0,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap' as const,
+              flexShrink: 0,
+              fontWeight: 700,
+              fontSize: '12px',
+              color: t.textSecondary,
             }}>
-              {item.aiReason}
+              {aiConfidenceLabel}
             </span>
+          )}
+          {/* "AI promoted" badge — only when the item was auto-promoted */}
+          {item.aiPromoted && (
+            <>
+              <span style={{ color: t.textMuted, fontSize: '11px', flexShrink: 0 }}>·</span>
+              <span style={{
+                flexShrink: 0,
+                fontSize: '11px',
+                fontWeight: 600,
+                color: t.accent,
+              }}>
+                AI promoted
+              </span>
+            </>
+          )}
+          {/* Separator dot + reason text */}
+          {item.aiReason && (
+            <>
+              <span style={{ color: t.textMuted, fontSize: '11px', flexShrink: 0 }}>·</span>
+              <span style={{
+                fontSize: '12px',
+                color: t.textSecondary,
+                fontStyle: 'italic',
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap' as const,
+              }}>
+                {item.aiReason}
+              </span>
+            </>
           )}
         </div>
       )}
