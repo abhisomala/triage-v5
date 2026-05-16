@@ -242,7 +242,7 @@ export function QueueCard({
         </div>
       )}
 
-      {/* Row 4 — footer */}
+      {/*. Row 4 — footer */}
       <div style={{
         display: 'flex',
         alignItems: compact ? 'stretch' : 'center',
