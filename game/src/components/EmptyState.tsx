@@ -80,8 +80,8 @@ export function EmptyState({ type, message, onRetry, onRefresh, allActioned }: E
   if (allActioned) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column' as const, alignItems: 'center',
-                    justifyContent: 'center', minHeight: '100vh', backgroundColor: t.bgMain,
-                    padding: '40px 32px', overflowY: 'auto' as const }}>
+                    justifyContent: 'center', height: '100%', backgroundColor: t.bgMain,
+                    padding: '40px 32px', overflow: 'hidden' as const }}>
         <div style={{ display: 'flex', flexDirection: 'column' as const, alignItems: 'center',
                       gap: '16px', maxWidth: '380px', width: '100%', textAlign: 'center' as const }}>
           
@@ -108,8 +108,8 @@ export function EmptyState({ type, message, onRetry, onRefresh, allActioned }: E
   // type === 'empty' — onboarding state shown on fresh subreddits
   return (
     <div style={{ display: 'flex', flexDirection: 'column' as const, alignItems: 'center',
-                  justifyContent: 'center', minHeight: '100vh', backgroundColor: t.bgMain,
-                  padding: '40px 32px', overflowY: 'auto' as const }}>
+                  justifyContent: 'center', height: '100%', backgroundColor: t.bgMain,
+                  padding: '40px 32px', overflow: 'hidden' as const }}>
       <div style={{ display: 'flex', flexDirection: 'column' as const, alignItems: 'center',
                     gap: '24px', maxWidth: '380px', width: '100%' }}>
 

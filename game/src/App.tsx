@@ -131,7 +131,7 @@ function QueueOverview({
             border: `1px solid ${t.border}`,
             borderRadius: '8px',
             backgroundColor: t.bgCard,
-            padding: compact ? '9px 10px' : '10px 12px',
+            padding: compact ? '6px 10px' : '8px 12px',
             minWidth: 0,
           }}>
             <div style={{
@@ -144,7 +144,7 @@ function QueueOverview({
             }}>
               {metric.label}
             </div>
-            <div style={{ color: metric.color, fontSize: '20px', fontWeight: 700, lineHeight: 1 }}>
+            <div style={{ color: metric.color, fontSize: '16px', fontWeight: 700, lineHeight: 1 }}>
               {metric.value}
             </div>
           </div>
@@ -233,8 +233,15 @@ function AppInner() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const prevUrgentIds = useRef<Set<string>>(new Set());
+const prevUrgentIds = useRef<Set<string>>(new Set());
   const loadRef = useRef<() => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    // Request fullscreen on initial load
+    import('@devvit/web/client').then(({ requestExpandedMode }) => {
+      void Promise.resolve(requestExpandedMode(new MouseEvent('click'), 'default')).catch(() => {});
+    });
+  }, []);
 
   useEffect(() => {
     const handleResize = () => setViewportWidth(window.innerWidth);
@@ -574,7 +581,7 @@ function AppInner() {
         overflowY: isMobile ? 'auto' : 'hidden',
       }}>
         {items.length === 0 ? (
-          <div style={{ flex: 1, backgroundColor: t.bgMain, overflowY: 'auto' as const }}>
+          <div style={{ flex: 1, backgroundColor: t.bgMain, overflow: 'hidden' as const }}>
             <EmptyState type="empty" onRefresh={handleRefresh} allActioned={wasEverPopulated} />
           </div>
         ) : (
