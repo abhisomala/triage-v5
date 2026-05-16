@@ -7,7 +7,7 @@ import type { ScoredQueueItem } from '../types.js';
 import { scoreQueueItem, sortScoredItems } from '../scorer.js';
 import { REVIEW_KEYWORDS, ROUTINE_KEYWORDS, URGENT_KEYWORDS } from '../keywords.js';
 import { applyGeminiShadowScoring, getGeminiApiKey } from '../aiScorer.js';
-import { buildWeeklyDigestText, type WeeklyDigestStats } from '../scheduler.js';
+import { buildWeeklyDigestText, getSeenKey, type WeeklyDigestStats } from '../scheduler.js';
 
 const app = express();
 app.use(express.json());
@@ -184,7 +184,14 @@ router.get('/api/queue', async (_req, res): Promise<void> => {
 
     if (cached) {
       const items = JSON.parse(cached) as ScoredQueueItem[];
-      res.json({ items, cachedAt: meta ? parseInt(meta) : Date.now(), capped: capped === '1' });
+      // Enrich items with lastSeenAt from per-post seen keys
+      const enriched = await Promise.all(
+        items.map(async (item) => {
+          const seenVal = await redis.get(getSeenKey(subreddit.name, item.postId));
+          return seenVal ? { ...item, lastSeenAt: parseInt(seenVal) } : item;
+        })
+      );
+      res.json({ items: enriched, cachedAt: meta ? parseInt(meta) : Date.now(), capped: capped === '1' });
       return;
     }
 
@@ -390,7 +397,6 @@ router.post('/api/moderate/bulk', async (req, res): Promise<void> => {
     res.status(500).json({ error: 'Bulk moderation failed' });
   }
 });
-
 router.post('/api/test-digest', async (_req, res): Promise<void> => {
   try {
     const subreddit = await reddit.getCurrentSubreddit();

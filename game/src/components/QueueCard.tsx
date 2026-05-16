@@ -64,7 +64,8 @@ export function QueueCard({
   const tierBadgeColor = item.tier === 'urgent' ? t.urgentBadge  : item.tier === 'review' ? t.reviewBadge  : t.routineBadge;
   const tierBg         = item.tier === 'urgent' ? t.urgentBg     : item.tier === 'review' ? t.reviewBg     : t.routineBg;
   const tierBorderCol  = item.tier === 'urgent' ? t.urgentBorder : item.tier === 'review' ? t.reviewBorder : t.routineBorder;
-  const cardLeftBorder = item.tier === 'urgent' ? t.urgentBadge  : item.tier === 'review' ? t.reviewBadge  : t.border;
+  const aiDisagreement = item.aiTier === 'urgent' && item.tier !== 'urgent' && typeof item.aiConfidence === 'number' && item.aiConfidence >= 0.75;
+  const cardLeftBorder = item.tier === 'urgent' ? t.urgentBadge : item.tier === 'review' ? t.reviewBadge : t.border;
   const aiTierLabel = item.aiTier === 'urgent' ? 'Urgent' : item.aiTier === 'review' ? 'Review' : item.aiTier === 'routine' ? 'Routine' : '';
   const aiTierColor = item.aiTier === 'urgent' ? t.urgentBadge : item.aiTier === 'review' ? t.reviewBadge : t.routineBadge;
   const aiConfidenceLabel = typeof item.aiConfidence === 'number'
@@ -76,7 +77,11 @@ export function QueueCard({
       backgroundColor: t.bgCard,
       borderRadius: '10px',
       border: selected ? `1px solid ${t.accent}` : '1px solid transparent',
-      borderLeft: `4px solid ${selected ? t.accent : cardLeftBorder}`,
+      borderLeft: selected
+        ? `4px solid ${t.accent}`
+        : aiDisagreement
+        ? `4px dashed ${t.urgentBadge}`
+        : `4px solid ${cardLeftBorder}`,
       padding: compact ? '14px' : '14px 16px',
       display: 'flex',
       flexDirection: 'column' as const,
@@ -314,9 +319,10 @@ export function QueueCard({
                   borderRadius: '6px',
                   border: 'none',
                   cursor: moderating || selectionMode ? 'default' : 'pointer',
-                  padding: compact ? '9px 8px' : '7px 16px',
+                  padding: compact ? '10px 14px' : '8px 22px',
+                  backgroundColor: approveHovered && !moderating && !selectionMode ? 'rgba(46,160,67,0.75)' : 'rgba(26,127,55,0.55)',
                   color: '#ffffff',
-                  backgroundColor: approveHovered && !moderating && !selectionMode ? 'rgba(46,160,67,0.9)' : 'rgba(26,127,55,0.75)',
+                  
                   opacity: moderating || selectionMode ? 0.6 : 1,
                   transition: 'background-color 0.1s',
                   minWidth: 0,
@@ -336,9 +342,9 @@ export function QueueCard({
                   borderRadius: '6px',
                   border: 'none',
                   cursor: moderating || selectionMode ? 'default' : 'pointer',
-                  padding: compact ? '9px 8px' : '7px 16px',
+                  padding: compact ? '10px 14px' : '8px 22px',
                   color: '#ffffff',
-                  backgroundColor: removeHovered && !moderating && !selectionMode ? 'rgba(220,38,38,0.9)' : 'rgba(185,28,28,0.75)',
+                  backgroundColor: removeHovered && !moderating && !selectionMode ? 'rgba(220,38,38,0.75)' : 'rgba(185,28,28,0.55)',
                   opacity: moderating || selectionMode ? 0.6 : 1,
                   transition: 'background-color 0.1s',
                   minWidth: 0,
