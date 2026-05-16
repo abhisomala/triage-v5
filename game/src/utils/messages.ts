@@ -26,7 +26,6 @@ export interface ScoredQueueItem {
   aiReason?: string;
   aiModel?: string;
   aiScoredAt?: number;
-  aiPromoted?: boolean;
 }
 
 export interface QueueResponse {

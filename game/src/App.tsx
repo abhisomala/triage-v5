@@ -257,7 +257,7 @@ const prevUrgentIds = useRef<Set<string>>(new Set());
     const load = async () => {
       setState('loading');
       try {
-        const data = await refreshQueue();
+        const data = await fetchQueue();
         const deduped = data.items.filter(
           (item, index, self) => index === self.findIndex((i) => i.postId === item.postId)
         );

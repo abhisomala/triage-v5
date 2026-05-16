@@ -48,11 +48,19 @@ function containsCrisisContent(item: ScoredQueueItem): boolean {
 
 function shouldShowQueueItem(item: ScoredQueueItem): boolean {
   if (item.source !== 'subreddit') return true;
+  if (!hasRuleAttentionSignal(item)) return false;
 
   const score = item.aiThreatScore;
   if (typeof score === 'number') return score >= 50;
 
-  return !item.userReportReasons.every((reason) => reason === 'recent subreddit post');
+  return true;
+}
+
+function hasRuleAttentionSignal(item: ScoredQueueItem): boolean {
+  const reasons = [...item.userReportReasons, ...item.modReportReasons]
+    .map((reason) => reason.trim().toLowerCase())
+    .filter(Boolean);
+  return reasons.length > 0 && !reasons.every((reason) => reason === 'recent subreddit post');
 }
 
 export async function refreshQueue(context: TriggerContext): Promise<void> {

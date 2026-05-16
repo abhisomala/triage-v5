@@ -194,6 +194,7 @@ function normalizeRecentPost(post: any, subredditName: string): RawQueueItem | n
       : Date.now();
 
   const inferredReasons = inferAttentionReasons(post);
+  if (inferredReasons.length === 0) return null;
 
   return {
     postId: String(post.id),
@@ -203,7 +204,7 @@ function normalizeRecentPost(post: any, subredditName: string): RawQueueItem | n
     subredditName,
     contentSnippet: getContentSnippet(post),
     source: 'subreddit',
-    userReportReasons: inferredReasons.length > 0 ? inferredReasons : ['recent subreddit post'],
+    userReportReasons: inferredReasons,
     modReportReasons: [],
     createdAt,
   };
