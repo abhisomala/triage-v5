@@ -101,40 +101,12 @@ function promoteByAiConfidence(items: ScoredQueueItem[]): ScoredQueueItem[] {
     if (!item.aiTier || typeof item.aiConfidence !== 'number') return item;
     if (item.aiConfidence < AI_PROMOTE_THRESHOLD) return item;
     if (item.aiTier === 'urgent' || item.aiTier === 'review') {
-      return { ...item, tier: item.aiTier, score: TIER_SCORES[item.aiTier], aiPromoted: true };
+
+      return { ...item, tier: item.aiTier, score: TIER_SCORES[item.aiTier] };
     }
     return item;
   });
-}
 
-function applyLocalThreatFallback(item: ScoredQueueItem): ScoredQueueItem {
-  const localResult = buildLocalThreatResult(item);
-  return {
-    ...item,
-    ...getSubredditPostSeverityFields(item, localResult),
-    aiTier: item.aiTier ?? localResult.tier,
-    aiConfidence: Math.max(item.aiConfidence ?? 0, localResult.confidence),
-    aiThreatScore: Math.max(item.aiThreatScore ?? 0, localResult.threatScore),
-    aiThreatLevel: getThreatLevel(Math.max(item.aiThreatScore ?? 0, localResult.threatScore)),
-    aiReason: item.aiReason ?? localResult.reason,
-    aiModel: item.aiModel ?? 'local-safety-floor',
-    aiScoredAt: item.aiScoredAt ?? Date.now(),
-  };
-}
-
-function buildLocalThreatResult(item: ScoredQueueItem): GeminiShadowResult {
-  const text = getAssessmentText(item);
-  const floor = getLocalThreatFloor(text);
-  const tier: Tier = floor.score >= 90 ? 'urgent' : floor.score >= 70 ? 'review' : 'routine';
-
-  return {
-    postId: item.postId,
-    tier,
-    confidence: floor.score / 100,
-    threatScore: floor.score,
-    reason: floor.reason,
-    threatSignals: floor.signals,
-  };
 }
 
 async function scoreBatchWithGemini(
