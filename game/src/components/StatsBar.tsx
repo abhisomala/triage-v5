@@ -9,7 +9,6 @@ interface StatsBarProps {
   capped: boolean;
   secondsUntilRefresh: number;
   onLoadTestData: () => void;
-  onScanRecentPosts: () => void;
   onClearTestData: () => void;
   onSendTestDigest: () => void;
   isBusy?: boolean;
@@ -24,7 +23,6 @@ export function StatsBar({
   capped,
   secondsUntilRefresh,
   onLoadTestData,
-  onScanRecentPosts,
   onClearTestData,
   onSendTestDigest,
   isBusy,
@@ -101,7 +99,7 @@ export function StatsBar({
 
       <div style={{
         display: 'grid',
-        gridTemplateColumns: compact ? 'repeat(2, minmax(0, 1fr))' : 'auto auto repeat(5, minmax(92px, auto))',
+        gridTemplateColumns: compact ? 'repeat(2, minmax(0, 1fr))' : 'auto auto repeat(4, minmax(92px, auto))',
         alignItems: 'center',
         gap: '8px',
         flex: compact ? '1 1 100%' : '0 1 auto',
@@ -153,17 +151,6 @@ export function StatsBar({
           onClick={onLoadTestData}
         >
           Demo Data
-        </button>
-        <button
-          style={{
-            ...buttonBase,
-            cursor: isBusy ? 'wait' : 'pointer',
-            opacity: isBusy ? 0.6 : 1,
-          }}
-          disabled={isBusy}
-          onClick={onScanRecentPosts}
-        >
-          Scan Posts
         </button>
         <button
           style={{

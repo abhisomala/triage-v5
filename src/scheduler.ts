@@ -1,5 +1,5 @@
 import type { TriggerContext } from '@devvit/public-api';
-import { fetchModQueue } from './queue.js';
+import { fetchQueueCandidates } from './queue.js';
 import { scoreQueueItem, sortScoredItems } from './scorer.js';
 import { applyGeminiShadowScoring, getGeminiApiKey } from './aiScorer.js';
 import type { ScoredQueueItem } from './types.js';
@@ -33,6 +33,8 @@ const CRISIS_KEYWORDS = [
 ];
 
 function containsCrisisContent(item: ScoredQueueItem): boolean {
+  if ((item.aiThreatScore ?? 0) >= 95) return true;
+
   const allReasons = [
     ...item.userReportReasons,
     ...item.modReportReasons,
@@ -42,6 +44,15 @@ function containsCrisisContent(item: ScoredQueueItem): boolean {
   return CRISIS_KEYWORDS.some((keyword) =>
     allReasons.some((reason) => reason.includes(keyword))
   );
+}
+
+function shouldShowQueueItem(item: ScoredQueueItem): boolean {
+  if (item.source !== 'subreddit') return true;
+
+  const score = item.aiThreatScore;
+  if (typeof score === 'number') return score >= 50;
+
+  return !item.userReportReasons.every((reason) => reason === 'recent subreddit post');
 }
 
 export async function refreshQueue(context: TriggerContext): Promise<void> {
@@ -68,13 +79,13 @@ export async function refreshQueue(context: TriggerContext): Promise<void> {
       // Settings may be unavailable immediately after install; defaults still work.
     }
 
-    const rawItems = await fetchModQueue(context);
+    const rawItems = await fetchQueueCandidates(context);
     const scoredItems: ScoredQueueItem[] = rawItems.map(item =>
       scoreQueueItem(item, customUrgent, customReview, promoteToUrgent, demoteToRoutine)
     );
     const geminiApiKey = await getGeminiApiKey(context.settings);
     const shadowItems = await applyGeminiShadowScoring(scoredItems, geminiApiKey);
-    const sortedItems = sortScoredItems(shadowItems);
+    const sortedItems = sortScoredItems(shadowItems.filter(shouldShowQueueItem));
 
     await context.redis.set(getRedisKey(subredditName), JSON.stringify(sortedItems));
     await context.redis.set(getMetaKey(subredditName), String(Date.now()));

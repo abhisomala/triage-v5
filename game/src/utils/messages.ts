@@ -8,6 +8,8 @@ export interface ScoredQueueItem {
   permalink: string;
   author: string;
   subredditName: string;
+  contentSnippet?: string;
+  source?: 'modqueue' | 'subreddit';
   tier: Tier;
   score: number;
   userReportReasons: string[];
@@ -19,6 +21,8 @@ export interface ScoredQueueItem {
   lastSeenAt?: number;
   aiTier?: Tier;
   aiConfidence?: number;
+  aiThreatScore?: number;
+  aiThreatLevel?: 'normal' | 'routine' | 'review' | 'severe' | 'crisis';
   aiReason?: string;
   aiModel?: string;
   aiScoredAt?: number;
@@ -93,12 +97,6 @@ export function navigateToUrl(url: string): void {
 export async function loadTestData(): Promise<void> {
   const res = await fetch('/api/test-data/load', { method: 'POST' });
   if (!res.ok) throw new Error(`Load test data failed: ${res.status}`);
-}
-
-export async function scanRecentPosts(): Promise<QueueResponse> {
-  const res = await fetch('/api/test-data/scan-posts', { method: 'POST' });
-  if (!res.ok) throw new Error(`Scan recent posts failed: ${res.status}`);
-  return res.json() as Promise<QueueResponse>;
 }
 
 export async function clearTestData(): Promise<void> {

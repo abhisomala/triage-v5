@@ -8,6 +8,8 @@ export interface ScoredQueueItem {
   permalink: string;
   author: string;
   subredditName: string;
+  contentSnippet?: string;
+  source?: 'modqueue' | 'subreddit';
   tier: Tier;
   score: number;
   userReportReasons: string[];
@@ -19,6 +21,8 @@ export interface ScoredQueueItem {
   lastSeenAt?: number;
   aiTier?: Tier;
   aiConfidence?: number;
+  aiThreatScore?: number;
+  aiThreatLevel?: 'normal' | 'routine' | 'review' | 'severe' | 'crisis';
   aiReason?: string;
   aiModel?: string;
   aiScoredAt?: number;
