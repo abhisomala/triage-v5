@@ -1,4 +1,4 @@
-import { Devvit, TriggerContext } from '@devvit/public-api';
+import { Devvit, TriggerContext, SettingScope } from '@devvit/public-api';
 import { refreshQueue, getCachedQueue, getRedisKey, getMetaKey, getSeenKey, sendWeeklyDigest } from './scheduler.js';
 
 Devvit.configure({
@@ -9,10 +9,19 @@ Devvit.configure({
 // ─── App Settings ─────────────────────────────────────────────────────────────
 Devvit.addSettings([
   {
+    name: 'gemini_api_key',
+    label: 'Gemini API Key',
+    helpText: 'Google Gemini API key for AI-powered severity classification. Leave blank to use rule-based scoring only.',
+    type: 'string',
+    isSecret: true,
+    scope: SettingScope.App,
+  },
+  {
     name: 'custom_urgent_keywords',
     label: 'Custom Urgent Keywords',
     helpText: 'Comma-separated words that trigger Urgent classification. Example: overdose,slur,raid',
     type: 'string',
+    scope: SettingScope.App,
     defaultValue: '',
   },
   {
@@ -20,6 +29,7 @@ Devvit.addSettings([
     label: 'Custom Review Keywords',
     helpText: 'Comma-separated words that trigger Review classification. Example: debate,controversial,nsfw',
     type: 'string',
+    scope: SettingScope.App,
     defaultValue: '',
   },
   {
@@ -27,6 +37,7 @@ Devvit.addSettings([
     label: 'Promote to Urgent',
     helpText: 'Comma-separated default-routine reasons to treat as Urgent. Example: spam,repost',
     type: 'string',
+    scope: SettingScope.App,
     defaultValue: '',
   },
   {
@@ -34,6 +45,7 @@ Devvit.addSettings([
     label: 'Demote to Routine',
     helpText: 'Comma-separated default-urgent reasons to treat as Routine. Example: self-harm,suicide',
     type: 'string',
+    scope: SettingScope.App,
     defaultValue: '',
   },
 ]);

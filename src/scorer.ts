@@ -7,6 +7,8 @@ interface RawQueueItem {
   permalink: string;
   author: string;
   subredditName: string;
+  contentSnippet?: string;
+  source?: 'modqueue' | 'subreddit';
   userReportReasons: string[];
   modReportReasons: string[];
   createdAt: number;
@@ -133,6 +135,8 @@ export function scoreQueueItem(
     permalink: raw.permalink,
     author: raw.author,
     subredditName: raw.subredditName,
+    contentSnippet: raw.contentSnippet,
+    source: raw.source,
     tier,
     score: TIER_SCORES[tier],
     userReportReasons: raw.userReportReasons,

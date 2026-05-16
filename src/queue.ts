@@ -1,4 +1,5 @@
 import type { TriggerContext } from '@devvit/public-api';
+import { REVIEW_KEYWORDS, ROUTINE_KEYWORDS, URGENT_KEYWORDS } from './keywords.js';
 
 export interface RawQueueItem {
   postId: string;
@@ -6,6 +7,8 @@ export interface RawQueueItem {
   permalink: string;
   author: string;
   subredditName: string;
+  contentSnippet?: string;
+  source?: 'modqueue' | 'subreddit';
   userReportReasons: string[];
   modReportReasons: string[];
   createdAt: number;
@@ -15,6 +18,33 @@ export interface RawQueueItem {
 // The Devvit listing is an async iterable that handles pagination internally.
 // We break at 500 and warn in the log if hit.
 const QUEUE_FETCH_LIMIT = 500;
+const SUBREDDIT_SCAN_LIMIT = 100;
+
+export async function fetchQueueCandidates(context: TriggerContext): Promise<RawQueueItem[]> {
+  const [modQueueItems, subredditItems] = await Promise.all([
+    fetchModQueue(context),
+    fetchRecentSubredditPosts(context),
+  ]);
+
+  const byPostId = new Map<string, RawQueueItem>();
+  for (const item of [...subredditItems, ...modQueueItems]) {
+    const existing = byPostId.get(item.postId);
+    if (!existing) {
+      byPostId.set(item.postId, item);
+      continue;
+    }
+
+    byPostId.set(item.postId, {
+      ...existing,
+      ...item,
+      userReportReasons: uniqueStrings([...existing.userReportReasons, ...item.userReportReasons]),
+      modReportReasons: uniqueStrings([...existing.modReportReasons, ...item.modReportReasons]),
+      source: item.source === 'modqueue' || existing.source === 'modqueue' ? 'modqueue' : 'subreddit',
+    });
+  }
+
+  return [...byPostId.values()];
+}
 
 /**
  * Fetches the current mod queue for the subreddit and normalizes each item
@@ -66,12 +96,40 @@ export async function fetchModQueue(context: TriggerContext): Promise<RawQueueIt
   }
 }
 
+export async function fetchRecentSubredditPosts(context: TriggerContext): Promise<RawQueueItem[]> {
+  const subreddit = await context.reddit.getCurrentSubreddit();
+  const subredditName = subreddit.name;
+
+  try {
+    const listing = context.reddit.getNewPosts({
+      subredditName,
+      limit: SUBREDDIT_SCAN_LIMIT,
+    });
+
+    const items: RawQueueItem[] = [];
+    let scanned = 0;
+
+    for await (const post of listing) {
+      scanned += 1;
+      const normalized = normalizeRecentPost(post, subredditName);
+      if (normalized) items.push(normalized);
+      if (scanned >= SUBREDDIT_SCAN_LIMIT) break;
+    }
+
+    console.log(`[triage] fetchRecentSubredditPosts: ${items.length}/${scanned} recent posts for r/${subredditName}`);
+    return items;
+  } catch (err) {
+    console.error('[triage] fetchRecentSubredditPosts error:', err);
+    return [];
+  }
+}
+
 /**
  * Normalizes a raw Devvit Post object into RawQueueItem.
  * Handles field name variations defensively.
  * Returns null for items missing required fields (deleted posts, etc).
  */
-function normalizePost(post: any, subredditName: string): RawQueueItem | null {
+export function normalizePost(post: any, subredditName: string): RawQueueItem | null {
   if (!post || !post.id) return null;
 
   // Handle both camelCase (Devvit SDK) and snake_case (raw Reddit API) field names.
@@ -112,10 +170,67 @@ function normalizePost(post: any, subredditName: string): RawQueueItem | null {
     permalink,
     author: String(post.authorName ?? post.author ?? 'unknown'),
     subredditName,
+    contentSnippet: getContentSnippet(post),
+    source: 'modqueue',
     userReportReasons,
     modReportReasons,
     createdAt,
   };
+}
+
+function normalizeRecentPost(post: any, subredditName: string): RawQueueItem | null {
+  if (!post || !post.id) return null;
+  if (post.removed === true || post.spam === true) return null;
+
+  const permalink = post.permalink
+    ? `https://reddit.com${post.permalink}`
+    : post.url ?? `https://reddit.com/r/${subredditName}`;
+
+  const createdAt =
+    post.createdAt instanceof Date
+      ? post.createdAt.getTime()
+      : typeof post.createdAt === 'number'
+      ? post.createdAt * 1000
+      : Date.now();
+
+  const inferredReasons = inferAttentionReasons(post);
+
+  return {
+    postId: String(post.id),
+    title: String(post.title ?? 'Untitled'),
+    permalink,
+    author: String(post.authorName ?? post.author ?? 'unknown'),
+    subredditName,
+    contentSnippet: getContentSnippet(post),
+    source: 'subreddit',
+    userReportReasons: inferredReasons.length > 0 ? inferredReasons : ['recent subreddit post'],
+    modReportReasons: [],
+    createdAt,
+  };
+}
+
+function inferAttentionReasons(post: any): string[] {
+  const text = [
+    String(post.title ?? ''),
+    String(post.body ?? ''),
+    String(post.selftext ?? ''),
+  ].join(' ').toLowerCase();
+  const reasons: string[] = [];
+
+  if (post.nsfw === true || post.over_18 === true) reasons.push('nsfw');
+
+  for (const keyword of [...URGENT_KEYWORDS, ...REVIEW_KEYWORDS, ...ROUTINE_KEYWORDS]) {
+    if (text.includes(keyword) && !reasons.includes(keyword)) {
+      reasons.push(keyword);
+    }
+  }
+
+  return reasons;
+}
+
+function getContentSnippet(post: any): string | undefined {
+  const body = String(post.body ?? post.selftext ?? '').trim();
+  return body ? body.slice(0, 800) : undefined;
 }
 
 // Ensures output is always string[], regardless of what the API returns
@@ -125,4 +240,8 @@ function safeStringArray(value: unknown): string[] {
     .filter((item) => item != null)
     .map((item) => String(item))
     .filter((item) => item.length > 0);
+}
+
+function uniqueStrings(values: string[]): string[] {
+  return [...new Set(values.filter(Boolean))];
 }

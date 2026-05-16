@@ -6,7 +6,6 @@ import {
   fetchQueue,
   loadTestData,
   refreshQueue,
-  scanRecentPosts,
   sendTestDigest,
 } from './utils/messages';
 import { ThemeContext, DARK, LIGHT, useTheme } from './utils/theme';
@@ -27,6 +26,8 @@ const CRISIS_KEYWORDS = [
 ];
 
 function hasCrisisContent(item: ScoredQueueItem): boolean {
+  if ((item.aiThreatScore ?? 0) >= 95) return true;
+
   const allReasons = [
     ...item.userReportReasons,
     ...item.modReportReasons,
@@ -228,7 +229,6 @@ function AppInner() {
   const [actionHistoryCollapsed, setActionHistoryCollapsed] = useState(true);
   const [activeMobileTab, setActiveMobileTab] = useState<'priority' | 'queue' | 'history'>('priority');
   const [demoBusy, setDemoBusy] = useState(false);
-  const [scanBusy, setScanBusy] = useState(false);
   const [digestBusy, setDigestBusy] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -333,24 +333,6 @@ const prevUrgentIds = useRef<Set<string>>(new Set());
       setActiveMobileTab('priority');
     } finally {
       setDemoBusy(false);
-    }
-  };
-
-  const handleScanRecentPosts = async () => {
-    setScanBusy(true);
-    try {
-      const data = await scanRecentPosts();
-      const deduped = data.items.filter(
-        (item, index, self) => index === self.findIndex((i) => i.postId === item.postId)
-      );
-      setItems(deduped);
-      setCachedAt(data.cachedAt);
-      setCapped(data.capped ?? false);
-      setSecondsUntilRefresh(60);
-      setState('loaded');
-      setActiveMobileTab('priority');
-    } finally {
-      setScanBusy(false);
     }
   };
 
@@ -552,10 +534,9 @@ const prevUrgentIds = useRef<Set<string>>(new Set());
         capped={capped}
         secondsUntilRefresh={secondsUntilRefresh}
         onLoadTestData={handleLoadTestData}
-        onScanRecentPosts={handleScanRecentPosts}
         onClearTestData={handleClearTestData}
         onSendTestDigest={handleSendTestDigest}
-        isBusy={demoBusy || scanBusy || digestBusy}
+        isBusy={demoBusy || digestBusy}
         compact={isCompact}
       />
       {crisisItems.length > 0 && <CrisisBanner count={crisisItems.length} />}
@@ -581,8 +562,10 @@ const prevUrgentIds = useRef<Set<string>>(new Set());
         overflowY: isMobile ? 'auto' : 'hidden',
       }}>
         {items.length === 0 ? (
+
           <div style={{ flex: 1, backgroundColor: t.bgMain, overflow: 'hidden' as const }}>
             <EmptyState type="empty" onRefresh={handleRefresh} allActioned={wasEverPopulated} />
+
           </div>
         ) : (
           <>

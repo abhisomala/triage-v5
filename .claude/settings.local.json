@@ -11,7 +11,9 @@
       "Bash(Remove-Item *)",
       "Bash(npm install *)",
       "Bash(xargs grep -l \"navigateTo\")",
+
       "Bash(npm test *)"
+
     ]
   }
 }
