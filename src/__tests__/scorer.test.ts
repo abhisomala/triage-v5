@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+﻿import { describe, it, expect } from 'vitest';
 import { scoreQueueItem, sortScoredItems } from '../scorer.js';
 
 // Minimal raw item to pass into scoreQueueItem. Tests override only the fields under test.
@@ -15,7 +15,7 @@ const BASE = {
 
 // ─── Rule-based tier classification ──────────────────────────────────────────
 
-describe('scoreQueueItem — mod report reasons', () => {
+describe('scoreQueueItem - mod report reasons', () => {
   it('"harassment" → urgent', () => {
     const item = scoreQueueItem({ ...BASE, modReportReasons: ['harassment'] });
     expect(item.tier).toBe('urgent');
@@ -62,7 +62,7 @@ describe('scoreQueueItem — mod report reasons', () => {
 
 // ─── Custom keyword overrides ─────────────────────────────────────────────────
 
-describe('scoreQueueItem — custom keyword overrides', () => {
+describe('scoreQueueItem - custom keyword overrides', () => {
   it('custom urgent keyword "raid" → urgent', () => {
     const item = scoreQueueItem(
       { ...BASE, modReportReasons: ['server raid in progress'] },
@@ -103,14 +103,14 @@ describe('scoreQueueItem — custom keyword overrides', () => {
   });
 
   it('demotion takes priority over promotion when both match', () => {
-    // demoteToRoutine runs first in classifyReasons — if both lists contain the same keyword,
+    // demoteToRoutine runs first in classifyReasons - if both lists contain the same keyword,
     // demotion wins.
     const item = scoreQueueItem(
       { ...BASE, modReportReasons: ['harassment'] },
       [],
       [],
       ['harassment'], // promoteToUrgent
-      ['harassment'], // demoteToRoutine — runs first
+      ['harassment'], // demoteToRoutine - runs first
     );
     expect(item.tier).toBe('routine');
   });
@@ -118,7 +118,7 @@ describe('scoreQueueItem — custom keyword overrides', () => {
 
 // ─── Mixed reasons ────────────────────────────────────────────────────────────
 
-describe('scoreQueueItem — mixed modReportReasons', () => {
+describe('scoreQueueItem - mixed modReportReasons', () => {
   it('harassment + spam → urgent wins (urgent keyword matched first)', () => {
     const item = scoreQueueItem({
       ...BASE,
@@ -148,7 +148,7 @@ describe('scoreQueueItem — mixed modReportReasons', () => {
 
 // ─── Output field correctness ─────────────────────────────────────────────────
 
-describe('scoreQueueItem — output fields', () => {
+describe('scoreQueueItem - output fields', () => {
   it('reportCount equals sum of both reason arrays', () => {
     const item = scoreQueueItem({
       ...BASE,

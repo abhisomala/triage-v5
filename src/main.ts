@@ -1,4 +1,4 @@
-import { Devvit, TriggerContext, SettingScope } from '@devvit/public-api';
+﻿import { Devvit, TriggerContext, SettingScope } from '@devvit/public-api';
 import { refreshQueue, getCachedQueue, getRedisKey, getMetaKey, getSeenKey, sendWeeklyDigest } from './scheduler.js';
 
 Devvit.configure({
@@ -69,7 +69,7 @@ Devvit.addSchedulerJob({
 Devvit.addTrigger({
   event: 'AppInstall',
   onEvent: async (_event, context: TriggerContext) => {
-    console.log('[triage] App installed — seeding cache and starting scheduler');
+    console.log('[triage] App installed - seeding cache and starting scheduler');
     await refreshQueue(context);
     await context.scheduler.runJob({
       name: 'refresh_triage_queue',
@@ -116,7 +116,7 @@ Devvit.addTrigger({
 });
 
 // ─── Custom Post Type ─────────────────────────────────────────────────────────
-// ─── Mod Menu Item — Open Triage ─────────────────────────────────────────────
+// ─── Mod Menu Item - Open Triage ─────────────────────────────────────────────
 Devvit.addMenuItem({
   label: 'Open Triage',
   location: 'subreddit',

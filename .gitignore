@@ -3,3 +3,4 @@ dist/
 webroot/assets/
 .env
 *.log
+.claude/settings.local.json

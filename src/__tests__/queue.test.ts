@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+﻿import { describe, it, expect } from 'vitest';
 import { normalizePost } from '../queue.js';
 
 // normalizePost(post: any, subredditName: string): RawQueueItem | null
@@ -6,7 +6,7 @@ import { normalizePost } from '../queue.js';
 // Returns null when the post is missing required fields or has no reports.
 // Otherwise normalizes field names (camelCase vs snake_case) and returns RawQueueItem.
 
-describe('normalizePost — null cases', () => {
+describe('normalizePost - null cases', () => {
   it('null post → null', () => {
     expect(normalizePost(null, 'test')).toBeNull();
   });
@@ -32,7 +32,7 @@ describe('normalizePost — null cases', () => {
   });
 });
 
-describe('normalizePost — userReportReasons (camelCase SDK field)', () => {
+describe('normalizePost - userReportReasons (camelCase SDK field)', () => {
   it('string array is extracted directly', () => {
     const result = normalizePost(
       {
@@ -65,7 +65,7 @@ describe('normalizePost — userReportReasons (camelCase SDK field)', () => {
   });
 });
 
-describe('normalizePost — mod_reports (snake_case Reddit API tuples)', () => {
+describe('normalizePost - mod_reports (snake_case Reddit API tuples)', () => {
   it('mod_reports as [reason, count] tuples → first element extracted', () => {
     const result = normalizePost(
       {
@@ -107,9 +107,9 @@ describe('normalizePost — mod_reports (snake_case Reddit API tuples)', () => {
     const result = normalizePost(
       {
         id: 'abc',
-        // camelCase (Devvit SDK) — these should be preferred via ?? operator
+        // camelCase (Devvit SDK) - these should be preferred via ?? operator
         modReportReasons: ['from-sdk'],
-        // snake_case (raw Reddit API) — only used as fallback
+        // snake_case (raw Reddit API) - only used as fallback
         mod_reports: [['from-raw-api', 1]],
         userReportReasons: ['user-sdk'],
       },
@@ -120,7 +120,7 @@ describe('normalizePost — mod_reports (snake_case Reddit API tuples)', () => {
   });
 });
 
-describe('normalizePost — permalink normalization', () => {
+describe('normalizePost - permalink normalization', () => {
   it('permalink with leading slash → prefixed with https://reddit.com', () => {
     const result = normalizePost(
       {
@@ -154,7 +154,7 @@ describe('normalizePost — permalink normalization', () => {
   });
 });
 
-describe('normalizePost — createdAt normalization', () => {
+describe('normalizePost - createdAt normalization', () => {
   it('createdAt as Date object → converted to milliseconds via getTime()', () => {
     const date = new Date(1_700_000_000_000);
     const result = normalizePost(
@@ -184,7 +184,7 @@ describe('normalizePost — createdAt normalization', () => {
   });
 });
 
-describe('normalizePost — author and postId', () => {
+describe('normalizePost - author and postId', () => {
   it('authorName field (Devvit SDK) is used for author', () => {
     const result = normalizePost(
       { id: 'abc', authorName: 'alice', modReportReasons: ['spam'] },

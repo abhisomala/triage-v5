@@ -1,4 +1,4 @@
-import { useEffect } from 'preact/hooks';
+﻿import { useEffect } from 'preact/hooks';
 import { useTheme } from '../utils/theme';
 import logoUrl from '../assets/icon.png';
 
@@ -77,7 +77,7 @@ export function EmptyState({ type, message, onRetry, onRefresh, onLoadDemoData, 
     );
   }
 
-  // Celebration variant — shown when all items were actioned during this session
+  // Celebration variant - shown when all items were actioned during this session
   if (allActioned) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column' as const, alignItems: 'center',
@@ -106,7 +106,7 @@ export function EmptyState({ type, message, onRetry, onRefresh, onLoadDemoData, 
     );
   }
 
-  // type === 'empty' — onboarding state shown on fresh subreddits
+  // type === 'empty' - onboarding state shown on fresh subreddits
   return (
     <div style={{ display: 'flex', flexDirection: 'column' as const, alignItems: 'center',
                   justifyContent: 'center', height: '100%', backgroundColor: t.bgMain,

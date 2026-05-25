@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+﻿import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { applyGeminiShadowScoring, getGeminiApiKey } from '../aiScorer.js';
 import type { ScoredQueueItem, Tier } from '../types.js';
 
@@ -185,7 +185,7 @@ describe('applyGeminiShadowScoring', () => {
   it('Gemini returns malformed JSON → falls back gracefully, no crash, rule-based score preserved', async () => {
     const item = makeItem('p1', 'urgent');
     // The response.json() succeeds but the embedded text value is not valid JSON,
-    // so JSON.parse inside parseGeminiResponse throws — caught by the outer try/catch.
+    // so JSON.parse inside parseGeminiResponse throws - caught by the outer try/catch.
     fetchMock.mockResolvedValueOnce(
       mockOkFetch({
         candidates: [{ content: { parts: [{ text: 'not valid json {{{{' }] } }],

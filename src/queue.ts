@@ -1,4 +1,4 @@
-import type { TriggerContext } from '@devvit/public-api';
+﻿import type { TriggerContext } from '@devvit/public-api';
 import { REVIEW_KEYWORDS, ROUTINE_KEYWORDS, URGENT_KEYWORDS } from './keywords.js';
 
 export interface RawQueueItem {
@@ -82,7 +82,7 @@ export async function fetchModQueue(context: TriggerContext): Promise<RawQueueIt
       const normalized = normalizePost(post, subredditName);
       if (normalized) items.push(normalized);
       if (items.length >= QUEUE_FETCH_LIMIT) {
-        console.log(`[triage] WARNING: queue cap hit at ${QUEUE_FETCH_LIMIT} items — some items may not be scored`);
+        console.log(`[triage] WARNING: queue cap hit at ${QUEUE_FETCH_LIMIT} items - some items may not be scored`);
         break;
       }
     }
@@ -91,7 +91,7 @@ export async function fetchModQueue(context: TriggerContext): Promise<RawQueueIt
     return items;
   } catch (err) {
     console.error('[triage] fetchModQueue error:', err);
-    // Return empty array on failure — scheduler will retry on next interval
+    // Return empty array on failure - scheduler will retry on next interval
     return [];
   }
 }
@@ -146,7 +146,7 @@ export function normalizePost(post: any, subredditName: string): RawQueueItem | 
     []
   );
 
-  // Skip items with no reports — they are automod-filtered, not user-reported.
+  // Skip items with no reports - they are automod-filtered, not user-reported.
   // Remove this check if you want all queue items regardless of report status.
   if (userReportReasons.length === 0 && modReportReasons.length === 0) {
     return null;

@@ -1,4 +1,4 @@
-import { Tier, ScoredQueueItem } from './types.js';
+﻿import { Tier, ScoredQueueItem } from './types.js';
 import { URGENT_KEYWORDS, REVIEW_KEYWORDS } from './keywords.js';
 
 interface RawQueueItem {
@@ -31,7 +31,7 @@ function classifyReasons(
 ): { tier: Tier; topReason: string } {
   const allReasons = [...modReportReasons, ...userReportReasons];
 
-  // Check demotions — explicit override to routine (runs before all other logic)
+  // Check demotions - explicit override to routine (runs before all other logic)
   for (const keyword of demoteToRoutine) {
     if (reasonsContainKeyword(allReasons, keyword)) {
       const match = allReasons.find((r) => r.toLowerCase().includes(keyword)) ?? keyword;
@@ -39,7 +39,7 @@ function classifyReasons(
     }
   }
 
-  // Check promotions — explicit override to urgent
+  // Check promotions - explicit override to urgent
   for (const keyword of promoteToUrgent) {
     if (reasonsContainKeyword(allReasons, keyword)) {
       const match = allReasons.find((r) => r.toLowerCase().includes(keyword)) ?? keyword;
@@ -62,7 +62,7 @@ function classifyReasons(
         return { tier: 'review', topReason: match };
       }
     }
-    // Mod flagged but no keyword match — routine
+    // Mod flagged but no keyword match - routine
     return { tier: 'routine', topReason: modReportReasons[0] };
   }
 
@@ -105,14 +105,14 @@ function classifyReasons(
   return { tier: 'routine', topReason };
 }
 
-// Numeric score per tier — used for sorting within mixed-tier views
+// Numeric score per tier - used for sorting within mixed-tier views
 const TIER_SCORES: Record<Tier, number> = {
   urgent: 100,
   review: 50,
   routine: 10,
 };
 
-// Main scoring function — takes a raw queue item, returns a fully scored item
+// Main scoring function - takes a raw queue item, returns a fully scored item
 export function scoreQueueItem(
   raw: RawQueueItem,
   customUrgentKeywords: string[] = [],

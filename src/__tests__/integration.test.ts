@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Integration tests: scoreQueueItem + applyGeminiShadowScoring working together.
  *
  * KEY DESIGN DECISION (documented here for future contributors):
@@ -10,7 +10,7 @@
  * Local safety floors can raise the displayed AI threat score so clear danger is not under-reported.
  *
  * Low-confidence AI annotations (< 0.85) are stored in aiTier/aiConfidence/aiReason as shadow
- * data but do not change tier or score — they are visible in QueueCard for informational display.
+ * data but do not change tier or score - they are visible in QueueCard for informational display.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';

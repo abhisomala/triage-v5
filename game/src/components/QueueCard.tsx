@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+﻿import { useState } from 'preact/hooks';
 import { ScoredQueueItem, moderatePost, navigateToUrl } from '../utils/messages';
 import { useTheme } from '../utils/theme';
 
@@ -172,7 +172,7 @@ export function QueueCard({
         </div>
       )}
 
-      {/* Row 1 — badge + report count + age */}
+      {/* Row 1 - badge + report count + age */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
           {selectionMode && (
@@ -229,7 +229,7 @@ export function QueueCard({
         </span>
       </div>
 
-      {/* Row 2 — title (clickable) */}
+      {/* Row 2 - title (clickable) */}
       <p
         style={{
           fontFamily: "'Geist', sans-serif",
@@ -252,7 +252,7 @@ export function QueueCard({
         {item.title}
       </p>
 
-      {/* Row 3 — report reason */}
+      {/* Row 3 - report reason */}
       <p style={{
         fontFamily: "'Geist', sans-serif",
         fontWeight: 400,
@@ -277,7 +277,7 @@ export function QueueCard({
           fontSize: '12px',
           minWidth: 0,
         }}>
-          {/* AI tier label — uses same color as the tier badge */}
+          {/* AI tier label - uses same color as the tier badge */}
           <span style={{
             flexShrink: 0,
             fontFamily: "'Geist Mono', monospace",
@@ -289,7 +289,7 @@ export function QueueCard({
           }}>
             AI threat {aiScore}% {aiThreatLabel}
           </span>
-          {/* Confidence percentage — bold, slightly larger */}
+          {/* Confidence percentage - bold, slightly larger */}
           {false && (
             <span style={{
               flexShrink: 0,
@@ -300,7 +300,7 @@ export function QueueCard({
               {''}
             </span>
           )}
-          {/* "AI promoted" badge — only when the item was auto-promoted */}
+          {/* "AI promoted" badge - only when the item was auto-promoted */}
           {false && (
             <>
               <span style={{ color: t.textMuted, fontSize: '11px', flexShrink: 0 }}>·</span>
@@ -334,7 +334,7 @@ export function QueueCard({
         </div>
       )}
 
-      {/*. Row 4 — footer */}
+      {/*. Row 4 - footer */}
       <div style={{
         display: 'flex',
         alignItems: compact ? 'stretch' : 'center',

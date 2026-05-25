@@ -1,4 +1,4 @@
-import express from 'express';
+﻿import express from 'express';
 import { createServer, getServerPort } from '@devvit/web/server';
 import { reddit } from '@devvit/reddit';
 import { redis } from '@devvit/redis';
@@ -558,7 +558,7 @@ router.post('/api/undo', async (req, res): Promise<void> => {
       timestamp: number;
     };
 
-    // Check TTL — only allow undo within 2 hours
+    // Check TTL - only allow undo within 2 hours
     if (Date.now() - timestamp > 7200 * 1000) {
       res.status(400).json({ error: 'Undo window expired' });
       return;

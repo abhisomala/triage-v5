@@ -1,7 +1,7 @@
-// Keyword lists for severity classification.
+﻿// Keyword lists for severity classification.
 // Matched case-insensitively against userReportReasons and modReportReasons strings.
 // Strings are plain lowercase words as returned by the Reddit API.
-// Each list is intentionally exhaustive — covering Reddit native categories,
+// Each list is intentionally exhaustive - covering Reddit native categories,
 // common mod report reason phrasings, and edge case variants.
 
 export const URGENT_KEYWORDS: string[] = [
