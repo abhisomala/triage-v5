@@ -2,6 +2,8 @@
 
 **A severity-prioritized moderation queue for Reddit**
 
+*Reddit Devvit hackathon project · May 2026*
+
 Triage is a Devvit app that helps moderators surface urgent reports without treating every item in a chronological queue as equally important. It combines configurable report classification, inline moderation, action history and notifications.
 
 [Project submission](SUBMISSION.md) · [Contributing](CONTRIBUTING.md) · [Application configuration](devvit.json)
